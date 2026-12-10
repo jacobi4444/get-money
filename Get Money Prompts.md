@@ -1,11 +1,11 @@
-Action prompts are the choices in the [[Get Money Game Systems|play loop]]. The player picks one. The white circle on the [[Get Money Map]] then tries it, and the player watches.
+Action prompts are the choices in the [[Get Money Game Systems|play loop]]. The player picks one. The ski mask on the [[Get Money Map]] then tries it, and the player watches.
 
 The first prompt of a round is only these four:
 
-- **Rob someone.** Illegal. **Wanted** appears 3 seconds after you leave the robbery.
-- **Rob a convenience store.** Illegal. **Wanted** appears 3 seconds after you leave.
-- **Break into a car.** Illegal only if a cop sees you while you do it. If a cop sees it, you become wanted immediately.
-- **Dig in a trash can.** The circle walks to a random spot on the roads. There is a **25%** chance of **$10**. It is not a crime.
+- **Rob someone.** If it works, the cash is a random amount from **$1** to **$50**. Illegal. **Wanted** appears 3 seconds after you leave the robbery.
+- **Rob a convenience store.** If it works, the cash is a random amount from **$80** to **$375**. Illegal. **Wanted** appears 3 seconds after you leave.
+- **Break into a car.** If it works, there is a **75%** chance of a random **$20** to **$150**, and a separate **5%** chance of a [[Get Money Items|pistol]]. Illegal only if a cop sees you while you do it. If a cop sees it, you become wanted immediately.
+- **Dig in a trash can.** The ski mask walks to a random spot on the roads. There is a **25%** chance of **$10**. It is not a crime.
 
 **Dig in a trash can** stays available as an extra prompt after that.
 
@@ -15,7 +15,18 @@ Every prompt has three chances. They are the percentage that the move will **wor
 - **Backfires.** The move goes against the player.
 - **Nothing.** No gain and no loss. The move either does not work, or it does not profit anything.
 
-What a backfire does to the circle is not decided yet. The nothing result does not change round money.
+What a backfire does to the ski mask is not decided yet. The nothing result does not change [[Get Money Game Systems|round money]].
+
+## Crime cash
+
+These amounts are paid only when the crime **works**. Each roll is a whole dollar, and both ends of the range can come up.
+
+| Crime | Cash if it works | Also |
+| --- | --- | --- |
+| Rob someone | $1–$50 | [[Get Money Game Systems\|Wanted]] 3 seconds after you leave |
+| Rob a convenience store | $80–$375 | Wanted 3 seconds after you leave |
+| Break into a car | 75% chance of $20–$150 | 5% chance of a [[Get Money Items\|pistol]], rolled on its own. Wanted only if a cop sees the break-in |
+| Dig in a trash can | 25% chance of $10 | Not a crime. See the opening list above. |
 
 ## Dumb prompts
 
@@ -45,7 +56,7 @@ A purple circle sits beside the **Extract** button. It is the same size and has 
 
 The East Dealer is the stationary purple circle. That dealer sells weed, heroin, meth, and a pistol. Meth is **$20**. The pistol is **$200**.
 
-The West Dealer is the stationary purple square. That dealer sells premium weed, a brick of cocaine, designer pills, and a pistol.
+The West Dealer is the stationary purple square. That dealer sells premium weed for **$25**, designer pills for **$120**, a brick of cocaine for **$220**, and a pistol. Sell prices are on [[Get Money Items]].
 
 ## Sell drugs
 
@@ -59,13 +70,15 @@ A sale still does not apply **Wanted** by itself. A cop who sees the sale while 
 
 Once the player has **$350**, a prompt asks if they want to go buy a car.
 
-**Yes.** The white circle moves to a civilian. Normally that path is the most efficient route. On [[Get Money Items|meth or heroin]], movement is sporadic and less likely to reach the right place. Arriving at the wrong place opens a new action prompt, if the player was not **BUSTED**.
+**Yes.** The ski mask moves to a civilian. Normally that path is the most efficient route. On [[Get Money Items|meth or heroin]], movement is sporadic and less likely to reach the right place. Arriving at the wrong place opens a new action prompt, if the player was not **BUSTED**.
 
 At the civilian, the prompts are **Buy** and **Nevermind**.
 
 ## Cop radius
 
-**Run**, **Hide**, and **Fight** appear only when you are **Wanted** and a cop is in range. The next prompt depends on that outcome. The radius size is not set yet. Cops only know where you are inside their [[Get Money Map|vision cone]].
+**Run**, **Hide**, **Fight**, and **Surrender to the feds** appear only when you are **Wanted** and a cop is in range. The next prompt depends on that outcome. The radius size is not set yet. Cops only know where you are inside their [[Get Money Map|vision cone]].
+
+**Surrender to the feds** checks your pockets, the car inventory, and the pistol. A drug or a weapon means **BUSTED**, and the round money is gone. With neither, you lose **50%** of the round money and extract the other **50%** into the [[Get Money Game Systems|offshore account]]. Keys do not count.
 
 ## Extract
 

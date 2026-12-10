@@ -76,7 +76,9 @@
     .orb-pair { display: flex; gap: 10px; }
     #inventory-view { display: flex; flex-direction: column; gap: 8px; }
     .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .inv-card { border: 1px solid rgba(45, 226, 230, 0.4); padding: 6px; font-size: 12px; line-height: 1.3; }
+    .inv-card { border: 1px solid rgba(45, 226, 230, 0.4); padding: 6px; font-size: 12px; line-height: 1.3; color: #f3ffff; background: transparent; text-align: left; font: inherit; width: 100%; }
+    button.inv-card { cursor: pointer; }
+    button.inv-card:hover { background: rgba(45, 226, 230, 0.14); }
     .inv-card b { display: block; font-size: 14px; }
     .px { display: inline-flex; flex-direction: column; margin-bottom: 4px; }
     .px span { display: flex; }
@@ -153,11 +155,11 @@
       var DRUGS = ["weed", "heroin", "meth", "premium", "coke", "pills"];
       var CATALOG = {
         weed: { name: "Baggie of weed", buy: 10, sell: 20 },
-        heroin: { name: "Heroin", buy: 30, sell: 45 },
-        meth: { name: "Meth", buy: 20, sell: 30 },
-        premium: { name: "Premium weed", buy: 25, sell: 40 },
-        coke: { name: "Brick of cocaine", buy: 80, sell: 110 },
-        pills: { name: "Designer pills", buy: 40, sell: 55 },
+        heroin: { name: "Heroin", buy: 40, sell: 75 },
+        meth: { name: "Meth", buy: 20, sell: 40 },
+        premium: { name: "Premium weed", buy: 25, sell: 55 },
+        coke: { name: "Brick of cocaine", buy: 220, sell: 350 },
+        pills: { name: "Designer pills", buy: 120, sell: 200 },
         pistol: { name: "Pistol", buy: 200, sell: 100 },
         ticket: { name: "Train ticket", buy: 10, sell: 0 }
       };
@@ -319,15 +321,23 @@
           promptEl.appendChild(button);
         });
       }
+      function withPistol(work, back) {
+        if (keys.pistol) work += 10;
+        if (work > 100) work = 100;
+        if (work + back > 100) back = 100 - work;
+        return { work: work, back: back };
+      }
       function roll(work, back) {
+        var chance = withPistol(work, back);
         var r = Math.random() * 100;
-        if (r < work) return "work";
-        if (r < work + back) return "backfire";
+        if (r < chance.work) return "work";
+        if (r < chance.work + chance.back) return "backfire";
         return "nothing";
       }
       function odds(work, back) {
-        var nothing = Math.max(0, 100 - work - back);
-        return "Work " + work + "% · Backfire " + back + "% · Nothing " + nothing + "%";
+        var chance = withPistol(work, back);
+        var nothing = Math.max(0, 100 - chance.work - chance.back);
+        return "Work " + chance.work + "% · Backfire " + chance.back + "% · Nothing " + nothing + "%" + (keys.pistol ? " Pistol +10%." : "");
       }
       function damageHit(base, crit) {
         return Math.random() < 0.1 ? crit : base;
@@ -595,9 +605,14 @@
             title: "Fight",
             detail: odds(fightWork, 40) + (keys.pistol ? " Pistol 2.5–5.0." : " Punch 1–2.") + " A loss takes 20 health. Cop health is half of yours.",
             run: function () { resolveCop("fight"); }
+          },
+          {
+            title: "Surrender to the feds",
+            detail: carryingContraband() ? "Drugs or a weapon means BUSTED. The round money is gone." : "No drugs or weapons. Lose 50% and extract the other 50%.",
+            run: surrender
           }
         ]);
-        log("The cop stopped. Run, hide, or fight. These are the only choices.");
+        log("The cop stopped. Run, hide, fight, or surrender.");
         paintHud();
       }
       function resolveCop(choice) {
@@ -647,6 +662,35 @@
         log("Nothing comes of it.");
         if (state !== "end") openCopPrompt();
       }
+      function carryingContraband() {
+        return hasDrugs() || !!keys.pistol;
+      }
+      function surrender() {
+        if (carryingContraband()) {
+          endRound(false, "BUSTED. You surrender with drugs or a weapon. The round money is gone.");
+          return;
+        }
+        var kept = Math.floor(money / 2);
+        var lost = money - kept;
+        money = kept;
+        endRound(true, "You surrender clean. $" + lost + " is taken. You extract $" + kept + ".");
+      }
+      function drugEffect(id) {
+        if (id === "weed") return "Dumb prompts get more likely, and the garbage can works 30%.";
+        if (id === "coke") return "Fight wins rise by 20% this round.";
+        if (id === "pills") return "Drug sell prices rise by 15% this round.";
+        if (id === "premium") return "No effect is set yet. This still uses one.";
+        return "Movement turns sporadic.";
+      }
+      function applyDrug(id, bag) {
+        if (!bag[id]) return;
+        bag[id] -= 1;
+        if (id === "weed") { buffs.weed = 4; log("Weed kicked in."); }
+        else if (id === "coke") { buffs.coke = true; log("Cocaine: fights are 20% more likely to go your way."); }
+        else if (id === "pills") { buffs.pills = true; log("Designer pills: drug sales pay 15% more."); }
+        else if (id === "premium") log("You use the premium weed.");
+        else { buffs.hard = 4; log("The street starts to slide."); }
+      }
       function nearestCop() {
         return cops.filter(function (cop) { return cop.hp > 0; }).sort(function (a, b) {
           return dist(a, player) - dist(b, player);
@@ -656,6 +700,9 @@
         return people.filter(function (p) { return p.kind === kind && (p.hp === undefined || p.hp > 0); }).sort(function (a, b) {
           return dist(a, player) - dist(b, player);
         })[0];
+      }
+      function dollars(min, max) {
+        return min + Math.floor(Math.random() * (max - min + 1));
       }
       function afterCrime(happened) {
         opening = false;
@@ -681,7 +728,11 @@
         go(civ, function () {
           var result = roll(45, 25);
           var happened = result !== "nothing";
-          if (result === "work") { money += 40; log("The robbery pays $40. Wanted hits 3 seconds after you leave."); }
+          if (result === "work") {
+            var take = dollars(1, 50);
+            money += take;
+            log("The robbery pays $" + take + ". Wanted hits 3 seconds after you leave.");
+          }
           else if (result === "backfire") { hurt(15, "They fight back."); if (state !== "end") log("The robbery backfires. Wanted hits 3 seconds after you leave."); }
           else log("You get nothing. You leave before it becomes a crime.");
           paintHud();
@@ -692,7 +743,11 @@
         go(randomStreet(), function () {
           var result = roll(40, 25);
           var happened = result !== "nothing";
-          if (result === "work") { money += 55; log("The convenience store pays $55. Wanted hits 3 seconds after you leave."); }
+          if (result === "work") {
+            var take = dollars(80, 375);
+            money += take;
+            log("The convenience store pays $" + take + ". Wanted hits 3 seconds after you leave.");
+          }
           else if (result === "backfire") { hurt(12, "The clerk fights back."); if (state !== "end") log("The store robbery backfires. Wanted hits 3 seconds after you leave."); }
           else log("You bail out. Nothing taken.");
           paintHud();
@@ -709,7 +764,19 @@
         go(bestSpot, function () {
           opening = false;
           var result = roll(50, 20);
-          if (result === "work") { money += 30; log("The car gives up $30."); }
+          if (result === "work") {
+            var found = [];
+            if (Math.random() < 0.75) {
+              var take = dollars(20, 150);
+              money += take;
+              found.push("$" + take);
+            }
+            if (Math.random() < 0.05) {
+              if (keys.pistol) found.push("a pistol, but you already carry one");
+              else { keys.pistol = true; found.push("a pistol"); }
+            }
+            log(found.length ? "The car gives up " + found.join(" and ") + "." : "The car is empty.");
+          }
           else if (result === "backfire") { hurt(8, "The alarm bites."); if (state === "end") return; }
           else log("The door stays shut. Nothing gained or lost.");
           if (anyCopSeesPlayer()) {
@@ -727,9 +794,9 @@
         state = "choose";
         opening = true;
         setButtons([
-          { title: "Rob someone", detail: odds(45, 25) + " Wanted starts 3 seconds after you leave.", run: robSomeone },
-          { title: "Rob a convenience store", detail: odds(40, 25) + " Wanted starts 3 seconds after you leave.", run: robStore },
-          { title: "Break into a car", detail: odds(50, 20) + " Wanted only if a cop sees you do it.", run: breakIntoCar },
+          { title: "Rob someone", detail: odds(45, 25) + " $1–$50 if it works. Wanted starts 3 seconds after you leave.", run: robSomeone },
+          { title: "Rob a convenience store", detail: odds(40, 25) + " $80–$375 if it works. Wanted starts 3 seconds after you leave.", run: robStore },
+          { title: "Break into a car", detail: odds(50, 20) + " If it works: 75% chance of $20–$150, 5% chance of a pistol. Wanted only if a cop sees you.", run: breakIntoCar },
           { title: "Dig in a trash can", detail: "25% chance of $10. You walk to a random spot. Not a crime.", run: digTrash }
         ]);
         log("Pick a prompt. You do not steer the circle.");
@@ -746,9 +813,9 @@
             detail: "25% chance of $10. A random spot each time. Not a crime.",
             run: digTrash
           },
-          { title: "Rob someone", detail: odds(45, 25), run: robSomeone },
-          { title: "Rob a convenience store", detail: odds(40, 25), run: robStore },
-          { title: "Break into a car", detail: odds(50, 20) + " Illegal only if a cop sees you.", run: breakIntoCar }
+          { title: "Rob someone", detail: odds(45, 25) + " $1–$50 if it works.", run: robSomeone },
+          { title: "Rob a convenience store", detail: odds(40, 25) + " $80–$375 if it works.", run: robStore },
+          { title: "Break into a car", detail: odds(50, 20) + " If it works: 75% chance of $20–$150, 5% chance of a pistol. Illegal only if a cop sees you.", run: breakIntoCar }
         ];
         var hostile = nearestPerson("hostile");
         if (hostile && hostile.hp > 0) prompts.push({
@@ -833,13 +900,9 @@
           if (!inventory[id]) return;
           prompts.push({
             title: "Use " + CATALOG[id].name,
-            detail: id === "weed" ? "Dumb prompts get more likely, and the garbage can works 30%." : id === "coke" ? "Fight wins rise by 20% this round." : id === "pills" ? "Drug sell prices rise 15% this round." : "Movement turns sporadic.",
+            detail: drugEffect(id),
             run: function () {
-              inventory[id] -= 1;
-              if (id === "weed") { buffs.weed = 4; log("Weed kicked in."); }
-              else if (id === "coke") { buffs.coke = true; log("Cocaine: fights are 20% more likely to go your way."); }
-              else if (id === "pills") { buffs.pills = true; log("Designer pills: drug sales pay 15% more."); }
-              else { buffs.hard = 4; log("The street starts to slide."); }
+              applyDrug(id, inventory);
               showActions();
             }
           });
@@ -1111,7 +1174,7 @@
         premium: { name: "Premium weed", buff: "", damage: "", armor: "" },
         coke: { name: "Brick of cocaine", buff: "Fight wins rise by 20%.", damage: "", armor: "" },
         pills: { name: "Designer pills", buff: "Drug sell prices rise by 15%.", damage: "", armor: "" },
-        pistol: { name: "Pistol", buff: "", damage: "2.5–5.0", armor: "" },
+        pistol: { name: "Pistol", buff: "Work chances rise by 10%.", damage: "2.5–5.0", armor: "" },
         ticket: { name: "Train ticket", buff: "Unlocks Take the train.", damage: "", armor: "" },
         car: { name: "Car key", buff: "Unlocks the car, its inventory, and Drive out.", damage: "", armor: "" },
         suv: { name: "SUV key", buff: "Unlocks Drive out in the SUV.", damage: "", armor: "" },
@@ -1125,48 +1188,76 @@
           }).join("") + "</span>";
         }).join("") + "</span>";
       }
-      function inventoryCards(bag, includeGear) {
+      function inventoryCards(bag, includeGear, bagName) {
         var cards = [];
         DRUGS.forEach(function (id) {
           var count = bag[id] || 0;
-          if (count > 0) cards.push({ id: id, count: count });
+          if (count > 0) cards.push({ id: id, count: count, drug: true });
         });
         if (includeGear) {
           ["pistol", "ticket", "car", "suv", "van"].forEach(function (id) {
-            if (keys[id]) cards.push({ id: id, count: 1 });
+            if (keys[id]) cards.push({ id: id, count: 1, drug: false });
           });
         }
         if (!cards.length) return "<p>Empty.</p>";
         return "<div class=\"inv-grid\">" + cards.map(function (card) {
           var info = ITEM_INFO[card.id];
           var price = CATALOG[card.id] ? sellPrice(card.id) : 0;
-          return "<div class=\"inv-card\">" + pixelIcon(card.id) +
+          var tag = card.drug ? "button" : "div";
+          var attrs = card.drug ? " type=\"button\" data-bag=\"" + bagName + "\" data-id=\"" + card.id + "\"" : "";
+          return "<" + tag + " class=\"inv-card\"" + attrs + ">" + pixelIcon(card.id) +
             "<b>" + info.name + "</b>x" + card.count +
             (info.buff ? "<div>Buff: " + info.buff + "</div>" : "") +
             (info.damage ? "<div>Damage: " + info.damage + "</div>" : "") +
             (info.armor ? "<div>Armor: " + info.armor + "</div>" : "") +
-            "<div>Sell $" + price + "</div></div>";
+            "<div>Sell $" + price + "</div>" +
+            (card.drug ? "<div>Click to use or drop.</div>" : "") +
+            "</" + tag + ">";
         }).join("") + "</div>";
       }
-      function showInventory() {
-        if (state === "bag") {
-          if (opening) showOpening();
-          else showActions();
-          return;
-        }
+      function showDrugActions(id, bag) {
         state = "bag";
-        promptEl.innerHTML = "<div id=\"inventory-view\"><b>Inventory</b>" + inventoryCards(inventory, true) +
-          (player.shape === "square" ? "<b>Car</b>" + inventoryCards(vehicleInv, false) : "") +
+        setButtons([
+          { title: "Use", detail: drugEffect(id), run: function () {
+            applyDrug(id, bag);
+            var note = logEl.textContent;
+            showInventory();
+            log(note);
+          } },
+          { title: "Drop", detail: "Throw away one " + CATALOG[id].name + ".", run: function () {
+            if (!bag[id]) { showInventory(); return; }
+            bag[id] -= 1;
+            showInventory();
+            log("You drop a " + CATALOG[id].name + ".");
+          } },
+          { title: "Back", small: true, run: showInventory }
+        ]);
+      }
+      function showInventory() {
+        state = "bag";
+        promptEl.innerHTML = "<div id=\"inventory-view\"><b>Inventory</b>" + inventoryCards(inventory, true, "pockets") +
+          (player.shape === "square" ? "<b>Car</b>" + inventoryCards(vehicleInv, false, "car") : "") +
           "<button class=\"choice\" id=\"close-bag\"><b>Close</b></button></div>";
         document.getElementById("close-bag").addEventListener("click", function () {
           if (opening) showOpening();
           else showActions();
         });
-        log(player.shape === "square" ? "You and the car are both packed." : "Your backpack.");
+        promptEl.querySelectorAll("button.inv-card").forEach(function (card) {
+          card.addEventListener("click", function () {
+            var bag = card.getAttribute("data-bag") === "car" ? vehicleInv : inventory;
+            showDrugActions(card.getAttribute("data-id"), bag);
+          });
+        });
+        log(player.shape === "square" ? "Click a drug to use it or drop it. The car is open too." : "Click a drug to use it or drop it.");
         paintHud();
       }
       document.getElementById("bag").addEventListener("click", function () {
         if (state === "moving" || state === "end" || state === "cop") return;
+        if (state === "bag") {
+          if (opening) showOpening();
+          else showActions();
+          return;
+        }
         showInventory();
       });
       document.getElementById("dealer").addEventListener("click", function () {
