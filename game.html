@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get Money!</title>
+  <style>
+    :root {
+      --magenta: #ff2bd6;
+      --cyan: #2de2e6;
+      --ink: #07010f;
+      --led: #c6ff5c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--ink);
+      color: #f7fbff;
+      font-family: "Segoe UI", Impact, sans-serif;
+      overflow: hidden;
+    }
+    #wrap {
+      height: 100%;
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) 340px;
+    }
+    canvas { width: 100%; height: 100%; display: block; background: #120218; }
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-left: 1px solid rgba(45, 226, 230, 0.35);
+      background: linear-gradient(180deg, #14041f, #07010f);
+      overflow: auto;
+    }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat {
+      border: 1px solid rgba(198, 255, 92, 0.45);
+      padding: 6px 8px;
+      background: rgba(6, 1, 14, 0.85);
+    }
+    .stat span { display: block; font-size: 11px; letter-spacing: 0.14em; color: rgba(198, 255, 92, 0.75); }
+    .stat strong { font-family: "Courier New", monospace; color: var(--led); font-size: 18px; }
+    #wanted {
+      display: none;
+      text-align: center;
+      font-family: Impact, sans-serif;
+      letter-spacing: 0.2em;
+      color: #fff;
+      background: #c4122a;
+      padding: 6px;
+    }
+    #wanted.on { display: block; }
+    #log {
+      min-height: 52px;
+      font-size: 14px;
+      line-height: 1.35;
+      color: #f7fbff;
+    }
+    #prompts { display: flex; flex-direction: column; gap: 8px; }
+    button.prompt, button.choice {
+      text-align: left;
+      color: #f3ffff;
+      background: rgba(4, 0, 16, 0.78);
+      border: 2px solid var(--cyan);
+      padding: 8px 10px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button.prompt b, button.choice b { display: block; font-size: 16px; }
+    button.prompt small, button.choice small { color: rgba(243, 255, 255, 0.75); }
+    button.prompt:hover, button.choice:hover { background: rgba(45, 226, 230, 0.14); }
+    .side-buttons { display: flex; justify-content: space-between; align-items: center; }
+    .orb-pair { display: flex; gap: 10px; }
+    #inventory-view { display: flex; flex-direction: column; gap: 8px; }
+    .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .inv-card { border: 1px solid rgba(45, 226, 230, 0.4); padding: 6px; font-size: 12px; line-height: 1.3; }
+    .inv-card b { display: block; font-size: 14px; }
+    .px { display: inline-flex; flex-direction: column; margin-bottom: 4px; }
+    .px span { display: flex; }
+    .px i { width: 4px; height: 4px; display: block; }
+    button.orb {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2px solid var(--cyan);
+      background: rgba(4, 0, 16, 0.85);
+      color: var(--cyan);
+      cursor: pointer;
+      font-size: 26px;
+    }
+    button.orb.dealer { border-color: #b06bff; background: #2a0a44; color: #d7b3ff; }
+    button.orb:disabled { opacity: 0.35; cursor: default; }
+    #end {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 1, 15, 0.88);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    #end.on { display: flex; }
+    #end .card { max-width: 460px; padding: 24px; border: 2px solid var(--magenta); }
+    #end h1 { font-family: Impact, sans-serif; font-style: italic; margin: 0 0 8px; }
+    a.menu {
+      color: var(--cyan);
+      display: inline-block;
+      margin-top: 12px;
+    }
+    @media (max-width: 800px) {
+      #wrap { grid-template-columns: 1fr; grid-template-rows: 46% 54%; }
+      aside { border-left: 0; border-top: 1px solid rgba(45, 226, 230, 0.35); }
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="city"></canvas>
+    <aside>
+      <div class="stats">
+        <div class="stat"><span>ROUND</span><strong id="money">$0</strong></div>
+        <div class="stat"><span>HEALTH</span><strong id="health">100</strong></div>
+        <div class="stat"><span>OFFSHORE</span><strong id="offshore">$0</strong></div>
+        <div class="stat"><span>BEST ROUND</span><strong id="best">$0</strong></div>
+      </div>
+      <div id="wanted">WANTED</div>
+      <div id="log">Pick a prompt. You do not steer the circle.</div>
+      <div id="prompts"></div>
+      <div class="side-buttons">
+        <button class="orb" id="bag" title="Inventory">&#127890;</button>
+        <div class="orb-pair">
+          <button class="orb dealer" id="dealer" title="Dealers">&#127807;</button>
+          <button class="orb" id="extract" title="Extract">&#127939;</button>
+        </div>
+      </div>
+      <a class="menu" href="index.html">Back to title</a>
+    </aside>
+  </div>
+  <div id="end">
+    <div class="card">
+      <h1 id="end-title">Round over</h1>
+      <p id="end-copy"></p>
+      <button class="choice" id="again"><b>Play again</b></button>
+      <div><a class="menu" href="index.html">Back to title</a></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var BLOCKS = 6;
+      var DRUGS = ["weed", "heroin", "meth", "premium", "coke", "pills"];
+      var CATALOG = {
+        weed: { name: "Baggie of weed", buy: 10, sell: 20 },
+        heroin: { name: "Heroin", buy: 30, sell: 45 },
+        meth: { name: "Meth", buy: 20, sell: 30 },
+        premium: { name: "Premium weed", buy: 25, sell: 40 },
+        coke: { name: "Brick of cocaine", buy: 80, sell: 110 },
+        pills: { name: "Designer pills", buy: 40, sell: 55 },
+        pistol: { name: "Pistol", buy: 200, sell: 100 },
+        ticket: { name: "Train ticket", buy: 10, sell: 0 }
+      };
+
+      var canvas = document.getElementById("city");
+      var ctx = canvas.getContext("2d");
+      var logEl = document.getElementById("log");
+      var promptEl = document.getElementById("prompts");
+      var state = "choose";
+      var money = 0;
+      var health = 100;
+      var offshore = Number(localStorage.getItem("get-money-offshore") || 0);
+      var best = Number(localStorage.getItem("get-money-best") || 0);
+      var inventory = {};
+      var vehicleInv = {};
+      var keys = {};
+      var buffs = { weed: 0, hard: 0, coke: false, pills: false };
+      var wanted = false;
+      var wantedAt = null;
+      var pendingWanted = null;
+      var copCooldown = 0;
+      var player = { x: 0, y: 1, path: [], shape: "circle" };
+      var car = { x: 4, y: 3, taken: false };
+      var parked = [{ x: 2, y: 5 }, { x: 5, y: 2 }, { x: 1, y: 4 }];
+      var dealers = {
+        east: { x: 2, y: 2, name: "East Dealer" },
+        west: { x: 5, y: 1, name: "West Dealer" }
+      };
+      var cartel = { x: 4, y: 1, vx: 4, vy: 1, path: [], nextMove: 0, slow: true };
+      var opening = true;
+      var people = [
+        { kind: "civ", x: 1, y: 3, color: "#3dff7a", shape: "circle", wait: 0 },
+        { kind: "civ", x: 4, y: 4, color: "#3dff7a", shape: "circle", wait: 0 },
+        { kind: "civ", x: 5, y: 4, color: "#3dff7a", shape: "circle", wait: 0 },
+        { kind: "hostile", x: 3, y: 1, color: "#ff8a1e", shape: "circle", hp: 6, wait: 0 },
+        { kind: "hostile", x: 2, y: 3, color: "#ff8a1e", shape: "square", hp: 8, wait: 0 }
+      ];
+      var cops = [
+        { x: 0, y: 2, facing: 0, hp: 50, maxHp: 50, flash: 0, path: [], wait: 0.4, slow: true },
+        { x: 3, y: 5, facing: -1.2, hp: 50, maxHp: 50, flash: 0, path: [], wait: 0.8, slow: true }
+      ];
+      var last = 0;
+      var moveTick = 0;
+      var aiTick = 0;
+
+      function keyOf(x, y) { return x + "," + y; }
+      function street(x, y) {
+        return x >= 0 && y >= 0 && x <= BLOCKS && y <= BLOCKS;
+      }
+      function insideBlock(x, y) {
+        return Math.abs(x - Math.round(x)) > 0.16 && Math.abs(y - Math.round(y)) > 0.16;
+      }
+      function neighbors(x, y) {
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(function (d) {
+          return { x: x + d[0], y: y + d[1] };
+        }).filter(function (p) { return street(p.x, p.y); });
+      }
+      function bfs(sx, sy, gx, gy) {
+        if (!street(gx, gy)) return [];
+        var q = [{ x: sx, y: sy }];
+        var prev = {};
+        prev[keyOf(sx, sy)] = "";
+        while (q.length) {
+          var cur = q.shift();
+          if (cur.x === gx && cur.y === gy) {
+            var path = [];
+            var k = keyOf(gx, gy);
+            while (k && k !== keyOf(sx, sy)) {
+              var bits = k.split(",");
+              path.push({ x: Number(bits[0]), y: Number(bits[1]) });
+              k = prev[k];
+            }
+            return path.reverse();
+          }
+          neighbors(cur.x, cur.y).forEach(function (n) {
+            var nk = keyOf(n.x, n.y);
+            if (prev[nk] !== undefined) return;
+            prev[nk] = keyOf(cur.x, cur.y);
+            q.push(n);
+          });
+        }
+        return [];
+      }
+      function randomStreet() {
+        var options = [];
+        for (var y = 0; y <= BLOCKS; y++) {
+          for (var x = 0; x <= BLOCKS; x++) options.push({ x: x, y: y });
+        }
+        return options[Math.floor(Math.random() * options.length)];
+      }
+      function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+      function viewPos(entity) {
+        return {
+          x: entity.vx === undefined ? entity.x : entity.vx,
+          y: entity.vy === undefined ? entity.y : entity.vy,
+          hp: entity.hp,
+          facing: entity.facing
+        };
+      }
+      function sliding(entity) { return entity.slideT !== undefined && entity.slideT < 1; }
+      function hop(entity, nx, ny) {
+        entity.fromX = entity.vx === undefined ? entity.x : entity.vx;
+        entity.fromY = entity.vy === undefined ? entity.y : entity.vy;
+        entity.toX = nx;
+        entity.toY = ny;
+        entity.slideT = 0;
+        entity.slideDur = entity.slow ? 0.95 : 0.36;
+        if (entity.facing !== undefined) entity.facing = Math.atan2(ny - entity.fromY, nx - entity.fromX);
+      }
+      function tickSlide(entity, dt) {
+        if (!sliding(entity)) {
+          entity.vx = entity.x;
+          entity.vy = entity.y;
+          return false;
+        }
+        entity.slideT = Math.min(1, entity.slideT + dt / (entity.slideDur || 0.36));
+        entity.vx = entity.fromX + (entity.toX - entity.fromX) * entity.slideT;
+        entity.vy = entity.fromY + (entity.toY - entity.fromY) * entity.slideT;
+        if (entity.slideT < 1) return false;
+        entity.x = entity.toX;
+        entity.y = entity.toY;
+        entity.vx = entity.x;
+        entity.vy = entity.y;
+        return true;
+      }
+      function copClose() {
+        return cops.some(function (cop) {
+          return cop.hp > 0 && dist(viewPos(cop), viewPos(player)) <= 1.15;
+        });
+      }
+      function drugCount(bag) {
+        return DRUGS.reduce(function (sum, id) { return sum + (bag[id] || 0); }, 0);
+      }
+      function hasDrugs() { return drugCount(inventory) + drugCount(vehicleInv) > 0; }
+      function sellPrice(id) {
+        var price = CATALOG[id].sell;
+        if (buffs.pills) price = Math.round(price * 1.15);
+        return price;
+      }
+      function log(text) { logEl.textContent = text; }
+      function paintHud() {
+        document.getElementById("money").textContent = "$" + money;
+        document.getElementById("health").textContent = String(Math.max(0, Math.round(health)));
+        document.getElementById("offshore").textContent = "$" + offshore;
+        document.getElementById("best").textContent = "$" + best;
+        document.getElementById("wanted").className = wanted ? "on" : "";
+        var locked = state === "moving" || state === "end" || state === "cop";
+        document.getElementById("dealer").disabled = locked;
+        document.getElementById("extract").disabled = locked;
+        document.getElementById("bag").disabled = state === "moving" || state === "end" || state === "cop";
+      }
+      function setButtons(list) {
+        promptEl.innerHTML = "";
+        list.forEach(function (item) {
+          var button = document.createElement("button");
+          button.className = item.small ? "choice" : "prompt";
+          button.innerHTML = "<b>" + item.title + "</b>" + (item.detail ? "<small>" + item.detail + "</small>" : "");
+          button.addEventListener("click", item.run);
+          promptEl.appendChild(button);
+        });
+      }
+      function roll(work, back) {
+        var r = Math.random() * 100;
+        if (r < work) return "work";
+        if (r < work + back) return "backfire";
+        return "nothing";
+      }
+      function odds(work, back) {
+        var nothing = Math.max(0, 100 - work - back);
+        return "Work " + work + "% · Backfire " + back + "% · Nothing " + nothing + "%";
+      }
+      function damageHit(base, crit) {
+        return Math.random() < 0.1 ? crit : base;
+      }
+      function hurt(amount, reason) {
+        health -= amount;
+        log(reason + " You take " + amount + " damage.");
+        if (health <= 0) endRound(false, "BUSTED. Your health hit zero and the round money is gone.");
+      }
+      function endRound(won, message) {
+        state = "end";
+        player.path = [];
+        if (won) {
+          offshore += money;
+          if (money > best) best = money;
+          localStorage.setItem("get-money-offshore", String(offshore));
+          localStorage.setItem("get-money-best", String(best));
+        }
+        document.getElementById("end-title").textContent = won ? "Extracted" : "Round lost";
+        document.getElementById("end-copy").textContent = message + (won ? " Offshore is now $" + offshore + ". Best round is $" + best + "." : "");
+        document.getElementById("end").className = "on";
+        paintHud();
+        promptEl.innerHTML = "";
+      }
+      function triggerWanted(x, y, delay) {
+        if (wanted) {
+          if (x !== undefined) wantedAt = { x: x, y: y };
+          return;
+        }
+        if (delay) {
+          pendingWanted = { at: performance.now() + 3000, x: x, y: y };
+          log("Something loud just happened. Wanted lands in 3 seconds.");
+          return;
+        }
+        wanted = true;
+        wantedAt = { x: x, y: y };
+        log("WANTED. Every cop is coming. Cops who cannot see you head for the spot it started.");
+      }
+      function copSees(cop, target) {
+        if (cop.hp <= 0) return false;
+        var angle = Math.atan2(target.y - cop.y, target.x - cop.x);
+        var diff = angle - cop.facing;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > 0.7 || dist(cop, target) > 3.2) return false;
+        var steps = Math.ceil(dist(cop, target) / 0.25);
+        for (var i = 1; i < steps; i++) {
+          var t = i / steps;
+          var x = cop.x + (target.x - cop.x) * t;
+          var y = cop.y + (target.y - cop.y) * t;
+          var cx = Math.round(x);
+          var cy = Math.round(y);
+          if (insideBlock(x, y)) return false;
+          if (cx === target.x && cy === target.y) continue;
+          if (cx === cop.x && cy === cop.y) continue;
+          var blocker = people.some(function (p) { return p.x === cx && p.y === cy; });
+          if (blocker || (dealers.east.x === cx && dealers.east.y === cy) || (dealers.west.x === cx && dealers.west.y === cy) || (cartel.x === cx && cartel.y === cy)) return false;
+        }
+        return true;
+      }
+      function anyCopSeesPlayer() {
+        return cops.some(function (cop) { return copSees(viewPos(cop), viewPos(player)); });
+      }
+      function go(goal, onArrive) {
+        var target = { x: goal.x, y: goal.y };
+        var missed = false;
+        if (buffs.hard > 0 && Math.random() < 0.55) {
+          target = randomStreet();
+          missed = !(target.x === goal.x && target.y === goal.y);
+          buffs.hard -= 1;
+        }
+        player.path = bfs(player.x, player.y, target.x, target.y);
+        player.arrive = function () {
+          if (missed && state !== "end") {
+            log("The hard drug dumped you at the wrong place.");
+            showActions();
+            return;
+          }
+          onArrive();
+        };
+        if (!player.path.length && player.x === target.x && player.y === target.y) {
+          state = "choose";
+          player.arrive();
+          return;
+        }
+        state = "moving";
+        promptEl.innerHTML = "";
+        log(missed ? "Movement is sporadic." : "Taking the most efficient route.");
+        paintHud();
+      }
+      function give(id, n, bag) {
+        bag[id] = (bag[id] || 0) + n;
+      }
+      function takeDrugs(bag, id, n) {
+        var have = bag[id] || 0;
+        var used = Math.min(have, n);
+        bag[id] = have - used;
+        return used;
+      }
+      function removeAllDrugs() {
+        DRUGS.forEach(function (id) { inventory[id] = 0; vehicleInv[id] = 0; });
+      }
+      function showShop(which) {
+        state = "shop";
+        var stock = which === "east" ? ["weed", "heroin", "meth", "pistol"] : ["premium", "coke", "pills", "pistol"];
+        var buttons = stock.map(function (id) {
+          var item = CATALOG[id];
+          return {
+            title: "Buy " + item.name + " ($" + item.buy + ")",
+            detail: "Round money $" + money,
+            small: true,
+            run: function () {
+              if (id === "pistol" && keys.pistol) { log("You already have a pistol."); return; }
+              if (money < item.buy) { log("Not enough money."); return; }
+              money -= item.buy;
+              if (id === "pistol") keys.pistol = true;
+              else give(id, 1, inventory);
+              log("Bought " + item.name + ".");
+              paintHud();
+              showShop(which);
+            }
+          };
+        });
+        buttons.push({ title: "Leave", small: true, run: showActions });
+        setButtons(buttons);
+        log(dealers[which].name + " is ready.");
+        paintHud();
+      }
+      function sellableStacks() {
+        var rows = [];
+        DRUGS.forEach(function (id) {
+          var count = (inventory[id] || 0) + (vehicleInv[id] || 0);
+          if (count > 0) rows.push({ id: id, count: count });
+        });
+        if (keys.pistol) rows.push({ id: "pistol", count: 1 });
+        return rows;
+      }
+      function showQuantity(id, maxCount, buyer, civ) {
+        var amounts = [];
+        [1, 5, 10, maxCount].forEach(function (n) {
+          if (n > 0 && n <= maxCount && amounts.indexOf(n) === -1) amounts.push(n);
+        });
+        setButtons(amounts.map(function (n) {
+          return {
+            title: "Sell " + n + " (" + CATALOG[id].name + ")",
+            detail: "$" + sellPrice(id) + " each.",
+            small: true,
+            run: function () { resolveSale(id, n, buyer, civ); }
+          };
+        }).concat([{ title: "Back", small: true, run: function () { showItemChoice(buyer, civ); } }]));
+      }
+      function showItemChoice(buyer, civ) {
+        state = "sell";
+        var cap = buyer === "citizens" ? Math.max(0, 10 - (civ.bought || 0)) : 999;
+        if (buyer === "citizens" && cap <= 0) {
+          log("This citizen will not buy anything else.");
+          showActions();
+          return;
+        }
+        var rows = sellableStacks().map(function (stack) {
+          var maxCount = Math.min(stack.count, cap);
+          return {
+            title: CATALOG[stack.id].name + " x" + stack.count,
+            detail: "Sell up to " + maxCount + " at $" + sellPrice(stack.id) + " each.",
+            run: function () { showQuantity(stack.id, maxCount, buyer, civ); }
+          };
+        });
+        if (!rows.length) {
+          log("You have nothing this buyer will take. Keys stay with you. The pistol can be sold.");
+          showActions();
+          return;
+        }
+        rows.push({ title: "Nevermind", small: true, run: showActions });
+        setButtons(rows);
+        log(buyer === "cartel" ? "The cartel will buy any amount." : "This citizen can buy " + cap + " more items. Keys are not for sale.");
+      }
+      function sellToCitizen() {
+        var civ = nearestPerson("civ");
+        if (!civ) { log("No citizen is on the map."); return; }
+        go(civ, function () { showItemChoice("citizens", civ); });
+      }
+      function sellToCartel() {
+        var goal = sliding(cartel) ? { x: cartel.toX, y: cartel.toY } : cartel;
+        go(goal, function () {
+          var there = sliding(cartel) ? { x: cartel.toX, y: cartel.toY } : cartel;
+          if (player.x !== there.x || player.y !== there.y) { sellToCartel(); return; }
+          showItemChoice("cartel", null);
+        });
+      }
+      function resolveSale(id, count, buyer, civ) {
+        var seen = anyCopSeesPlayer();
+        if (buyer === "citizens" && Math.random() < 0.05) {
+          if (seen) triggerWanted(player.x, player.y, false);
+          log("The buyer is undercover and tries to arrest you.");
+          openCopPrompt();
+          return;
+        }
+        if (buyer === "cartel" && Math.random() < 0.1) {
+          removeAllDrugs();
+          hurt(25, "The cartel jumps you. All drugs are gone.");
+          if (seen) triggerWanted(player.x, player.y, false);
+          if (state !== "end" && state !== "cop") showActions();
+          paintHud();
+          return;
+        }
+        var sold = 0;
+        if (id === "pistol") {
+          if (!keys.pistol) { log("You have no pistol."); return; }
+          keys.pistol = false;
+          sold = 1;
+        } else {
+          var fromPlayer = takeDrugs(inventory, id, count);
+          var fromCar = takeDrugs(vehicleInv, id, count - fromPlayer);
+          sold = fromPlayer + fromCar;
+        }
+        if (civ) civ.bought = (civ.bought || 0) + sold;
+        money += sold * sellPrice(id);
+        log("Sold " + sold + " " + CATALOG[id].name + " for $" + (sold * sellPrice(id)) + ".");
+        if (seen) triggerWanted(player.x, player.y, false);
+        if (state !== "end" && state !== "cop") showActions();
+        paintHud();
+      }
+      function showExtract() {
+        state = "extract";
+        var options = [
+          { title: "Fly out in a helicopter", need: false, risk: 0, detail: "You do not have access to a helicopter." },
+          { title: "Take the train", need: !!keys.ticket, risk: 12, detail: keys.ticket ? odds(88, 12) : "Requires a train ticket." },
+          { title: "Drive out in the car", need: !!keys.car, risk: 12, detail: keys.car ? odds(88, 12) : "Requires the car key." },
+          { title: "Drive out in the SUV", need: !!keys.suv, risk: 12, detail: "Requires the SUV key." },
+          { title: "Drive out in the utility van", need: !!keys.van, risk: 12, detail: "Requires the utility van key." },
+          { title: "Walk out", need: true, risk: 40, detail: odds(60, 40) + " Higher chance of getting BUSTED. You are on foot and slower." }
+        ];
+        setButtons(options.map(function (option) {
+          return {
+            title: option.title,
+            detail: option.detail,
+            run: function () {
+              if (!option.need) { log(option.detail); return; }
+              var result = roll(100 - option.risk, option.risk);
+              if (result === "backfire") endRound(false, "BUSTED on the way out. The round money is gone.");
+              else endRound(true, option.title + " worked. You extracted $" + money + ".");
+            }
+          };
+        }).concat([{ title: "Stay", small: true, run: showActions }]));
+      }
+      function openCopPrompt() {
+        if (state === "end") return;
+        state = "cop";
+        player.path = [];
+        player.arrive = null;
+        copCooldown = 2.5;
+        var fightWork = 30 + (buffs.coke ? 20 : 0);
+        setButtons([
+          {
+            title: "Run",
+            detail: odds(55, 30) + " Getting caught deals 25 damage, then you choose again.",
+            run: function () { resolveCop("run"); }
+          },
+          {
+            title: "Hide",
+            detail: odds(45, 30),
+            run: function () { resolveCop("hide"); }
+          },
+          {
+            title: "Fight",
+            detail: odds(fightWork, 40) + (keys.pistol ? " Pistol 2.5–5.0." : " Punch 1–2.") + " A loss takes 20 health. Cop health is half of yours.",
+            run: function () { resolveCop("fight"); }
+          }
+        ]);
+        log("The cop stopped. Run, hide, or fight. These are the only choices.");
+        paintHud();
+      }
+      function resolveCop(choice) {
+        var fightWork = 30 + (buffs.coke ? 20 : 0);
+        var result = choice === "run" ? roll(55, 30) : choice === "hide" ? roll(45, 30) : roll(fightWork, 40);
+        if (choice === "fight" && result === "work") {
+          var hit = keys.pistol ? damageHit(2.5, 5) : damageHit(1, 2);
+          var cop = nearestCop();
+          if (cop) cop.hp -= hit;
+          log((keys.pistol ? "Pistol" : "Punch") + " hits for " + hit + (hit === (keys.pistol ? 5 : 2) ? " critical." : "."));
+          if (cop && cop.hp <= 0) {
+            log("The cop is down.");
+            copCooldown = 1.5;
+            if (state !== "end") showActions();
+            return;
+          }
+          if (state !== "end") openCopPrompt();
+          return;
+        }
+        if (choice === "fight" && result === "backfire") {
+          hurt(20, "You lose the fight.");
+          if (state !== "end") openCopPrompt();
+          return;
+        }
+        if (choice === "run" && result === "backfire") {
+          hurt(25, "They catch you.");
+          if (state !== "end") openCopPrompt();
+          return;
+        }
+        if (choice === "hide" && result === "backfire") {
+          log("The hide fails. The cop is still on you.");
+          if (state !== "end") openCopPrompt();
+          return;
+        }
+        if (result === "work" && choice === "run") {
+          copCooldown = 2.5;
+          log("You get away.");
+          go(randomStreet(), function () { if (state !== "end") showActions(); });
+          return;
+        }
+        if (result === "work" && choice === "hide") {
+          copCooldown = 2.5;
+          log("You drop out of sight.");
+          if (state !== "end") showActions();
+          return;
+        }
+        log("Nothing comes of it.");
+        if (state !== "end") openCopPrompt();
+      }
+      function nearestCop() {
+        return cops.filter(function (cop) { return cop.hp > 0; }).sort(function (a, b) {
+          return dist(a, player) - dist(b, player);
+        })[0];
+      }
+      function nearestPerson(kind) {
+        return people.filter(function (p) { return p.kind === kind && (p.hp === undefined || p.hp > 0); }).sort(function (a, b) {
+          return dist(a, player) - dist(b, player);
+        })[0];
+      }
+      function afterCrime(happened) {
+        opening = false;
+        if (happened && state !== "end") triggerWanted(player.x, player.y, true);
+        if (state !== "end") showActions();
+      }
+      function digTrash() {
+        go(randomStreet(), function () {
+          opening = false;
+          if (Math.random() < 0.25) {
+            money += 10;
+            log("The trash can pays $10. Digging is not a crime.");
+          } else {
+            log("The trash can is empty. Digging is not a crime.");
+          }
+          paintHud();
+          showActions();
+        });
+      }
+      function robSomeone() {
+        var civ = nearestPerson("civ");
+        if (!civ) { log("Nobody is close enough to rob."); return; }
+        go(civ, function () {
+          var result = roll(45, 25);
+          var happened = result !== "nothing";
+          if (result === "work") { money += 40; log("The robbery pays $40. Wanted hits 3 seconds after you leave."); }
+          else if (result === "backfire") { hurt(15, "They fight back."); if (state !== "end") log("The robbery backfires. Wanted hits 3 seconds after you leave."); }
+          else log("You get nothing. You leave before it becomes a crime.");
+          paintHud();
+          afterCrime(happened);
+        });
+      }
+      function robStore() {
+        go(randomStreet(), function () {
+          var result = roll(40, 25);
+          var happened = result !== "nothing";
+          if (result === "work") { money += 55; log("The convenience store pays $55. Wanted hits 3 seconds after you leave."); }
+          else if (result === "backfire") { hurt(12, "The clerk fights back."); if (state !== "end") log("The store robbery backfires. Wanted hits 3 seconds after you leave."); }
+          else log("You bail out. Nothing taken.");
+          paintHud();
+          afterCrime(happened);
+        });
+      }
+      function breakIntoCar() {
+        var target = !car.taken ? car : parked[0];
+        var bestSpot = target;
+        parked.forEach(function (spot) {
+          if (dist(spot, player) < dist(bestSpot, player)) bestSpot = spot;
+        });
+        if (!car.taken && dist(car, player) <= dist(bestSpot, player)) bestSpot = car;
+        go(bestSpot, function () {
+          opening = false;
+          var result = roll(50, 20);
+          if (result === "work") { money += 30; log("The car gives up $30."); }
+          else if (result === "backfire") { hurt(8, "The alarm bites."); if (state === "end") return; }
+          else log("The door stays shut. Nothing gained or lost.");
+          if (anyCopSeesPlayer()) {
+            triggerWanted(player.x, player.y, false);
+            log(logEl.textContent + " A cop saw the break-in. You are wanted.");
+          } else {
+            log(logEl.textContent + " No cop saw it.");
+          }
+          paintHud();
+          if (state !== "end") showActions();
+        });
+      }
+      function showOpening() {
+        if (state === "end") return;
+        state = "choose";
+        opening = true;
+        setButtons([
+          { title: "Rob someone", detail: odds(45, 25) + " Wanted starts 3 seconds after you leave.", run: robSomeone },
+          { title: "Rob a convenience store", detail: odds(40, 25) + " Wanted starts 3 seconds after you leave.", run: robStore },
+          { title: "Break into a car", detail: odds(50, 20) + " Wanted only if a cop sees you do it.", run: breakIntoCar },
+          { title: "Dig in a trash can", detail: "25% chance of $10. You walk to a random spot. Not a crime.", run: digTrash }
+        ]);
+        log("Pick a prompt. You do not steer the circle.");
+        paintHud();
+      }
+      function showActions() {
+        if (state === "end") return;
+        state = "choose";
+        opening = false;
+        var workCan = buffs.weed > 0 ? 30 : 10;
+        var prompts = [
+          {
+            title: "Dig in a trash can",
+            detail: "25% chance of $10. A random spot each time. Not a crime.",
+            run: digTrash
+          },
+          { title: "Rob someone", detail: odds(45, 25), run: robSomeone },
+          { title: "Rob a convenience store", detail: odds(40, 25), run: robStore },
+          { title: "Break into a car", detail: odds(50, 20) + " Illegal only if a cop sees you.", run: breakIntoCar }
+        ];
+        var hostile = nearestPerson("hostile");
+        if (hostile && hostile.hp > 0) prompts.push({
+          title: "Assault the hostile",
+          detail: odds(40 + (buffs.coke ? 20 : 0), 30) + " Punch 1–2, critical is the high number.",
+          run: function () {
+            go(hostile, function () {
+              var result = roll(40 + (buffs.coke ? 20 : 0), 30);
+              if (result === "work") {
+                var hit = keys.pistol ? damageHit(2.5, 5) : damageHit(1, 2);
+                hostile.hp -= hit;
+                log("Hit for " + hit + ". Hostile has " + Math.max(0, hostile.hp) + " left.");
+                if (hostile.hp <= 0) log("The hostile is down.");
+              } else if (result === "backfire") {
+                endRound(false, "They kill you. The round and its money are gone.");
+                return;
+              } else log("The swing gains and loses nothing.");
+              triggerWanted(player.x, player.y, true);
+              if (state !== "end") showActions();
+            });
+          }
+        });
+        if (!keys.ticket) prompts.push({
+          title: "Buy a train ticket ($10)",
+          detail: "Required to take the train out.",
+          run: function () {
+            if (money < 10) { log("Not enough money."); return; }
+            money -= 10;
+            keys.ticket = true;
+            log("Train ticket bought.");
+            paintHud();
+            showActions();
+          }
+        });
+        if (!keys.car && money >= 350) prompts.push({
+          title: "Go buy a car?",
+          detail: "You have $350. Yes walks you to a civilian.",
+          run: function () {
+            var seller = nearestPerson("civ") || randomStreet();
+            go(seller, function () {
+              setButtons([
+                { title: "Buy", detail: "Spend $350 for the car key.", run: function () {
+                  if (money < 350) { log("Not enough money."); showActions(); return; }
+                  money -= 350;
+                  keys.car = true;
+                  car.taken = true;
+                  player.shape = "square";
+                  log("You buy the car. You are in it now.");
+                  paintHud();
+                  showActions();
+                }},
+                { title: "Nevermind", run: showActions }
+              ]);
+            });
+          }
+        });
+        if (keys.car && drugCount(inventory)) prompts.push({
+          title: "Stash drugs in the car",
+          detail: "Vehicle inventory still counts for selling.",
+          run: function () {
+            DRUGS.forEach(function (id) {
+              vehicleInv[id] = (vehicleInv[id] || 0) + (inventory[id] || 0);
+              inventory[id] = 0;
+            });
+            log("Drugs are in the car.");
+            showActions();
+          }
+        });
+        if (keys.car && drugCount(vehicleInv)) prompts.push({
+          title: "Take drugs from the car",
+          detail: "Move them back to your pockets.",
+          run: function () {
+            DRUGS.forEach(function (id) {
+              inventory[id] = (inventory[id] || 0) + (vehicleInv[id] || 0);
+              vehicleInv[id] = 0;
+            });
+            log("Drugs are back on you.");
+            showActions();
+          }
+        });
+        ["weed", "meth", "heroin", "coke", "pills"].forEach(function (id) {
+          if (!inventory[id]) return;
+          prompts.push({
+            title: "Use " + CATALOG[id].name,
+            detail: id === "weed" ? "Dumb prompts get more likely, and the garbage can works 30%." : id === "coke" ? "Fight wins rise by 20% this round." : id === "pills" ? "Drug sell prices rise 15% this round." : "Movement turns sporadic.",
+            run: function () {
+              inventory[id] -= 1;
+              if (id === "weed") { buffs.weed = 4; log("Weed kicked in."); }
+              else if (id === "coke") { buffs.coke = true; log("Cocaine: fights are 20% more likely to go your way."); }
+              else if (id === "pills") { buffs.pills = true; log("Designer pills: drug sales pay 15% more."); }
+              else { buffs.hard = 4; log("The street starts to slide."); }
+              showActions();
+            }
+          });
+        });
+        if (wanted || copClose()) prompts.splice(1, 0, {
+          title: "Jump into the garbage can to avoid detection!",
+          detail: odds(workCan, 20) + " A miss while a cop can reach you can get you BUSTED.",
+          dumb: true,
+          run: function () {
+            if (buffs.weed > 0) buffs.weed -= 1;
+            go(randomStreet(), function () {
+              var result = roll(workCan, 20);
+              var danger = wanted || copClose();
+              if (result === "work") log("You disappear into the garbage can.");
+              else if (result === "backfire" && danger) {
+                endRound(false, "The can misses and the cops BUST you. The round money is gone.");
+                return;
+              } else if (result === "backfire") log("The can tips over. Nobody was close enough to bust you.");
+              else log("You miss the can. Nothing gained or lost.");
+              showActions();
+            });
+          }
+        });
+        if (buffs.weed > 0) {
+          prompts.sort(function (a, b) { return (b.dumb === true) - (a.dumb === true); });
+        }
+        var shown = prompts.slice(0, 5);
+        if (!shown.some(function (item) { return item.title === "Dig in a trash can"; })) shown[shown.length - 1] = prompts[0];
+        setButtons(shown);
+        paintHud();
+      }
+      function stepPlayer(dt) {
+        var finished = tickSlide(player, dt);
+        if (state !== "moving") return;
+        if (sliding(player)) return;
+        if (!player.path.length) {
+          if (finished && player.arrive) {
+            var done = player.arrive;
+            player.arrive = null;
+            state = "choose";
+            done();
+          }
+          return;
+        }
+        var next = player.path.shift();
+        hop(player, next.x, next.y);
+      }
+      function stepWorld(dt) {
+        if (pendingWanted && performance.now() >= pendingWanted.at) {
+          var spot = pendingWanted;
+          pendingWanted = null;
+          triggerWanted(spot.x, spot.y, false);
+        }
+        if (copCooldown > 0) copCooldown -= dt;
+        if (!cartel.nextMove) cartel.nextMove = performance.now() + 180000;
+        tickSlide(cartel, dt);
+        if (!sliding(cartel) && cartel.path && cartel.path.length) {
+          var cartelStep = cartel.path.shift();
+          hop(cartel, cartelStep.x, cartelStep.y);
+        } else if (!sliding(cartel) && performance.now() >= cartel.nextMove) {
+          var nextSpot = randomStreet();
+          cartel.path = bfs(cartel.x, cartel.y, nextSpot.x, nextSpot.y);
+          cartel.nextMove = performance.now() + 180000;
+          log("The cartel is moving to a new spot.");
+        }
+        people.forEach(function (person) {
+          if (person.hp <= 0) return;
+          tickSlide(person, dt);
+          if (sliding(person)) return;
+          person.wait = (person.wait || 0) - dt;
+          if (person.wait > 0) return;
+          var options = neighbors(person.x, person.y);
+          if (!options.length) return;
+          var pick = options[Math.floor(Math.random() * options.length)];
+          person.wait = person.kind === "civ" ? 0.35 + Math.random() * 0.9 : 0.15;
+          hop(person, pick.x, pick.y);
+        });
+        var eyes = cops.some(function (cop) { return copSees(viewPos(cop), viewPos(player)); });
+        cops.forEach(function (cop) {
+          if (cop.hp <= 0) return;
+          cop.flash += dt > 0 ? 1 : 0;
+          tickSlide(cop, dt);
+          if (sliding(cop)) return;
+          if (wanted && dist(viewPos(cop), viewPos(player)) <= 1.15) return;
+          cop.wait = (cop.wait || 0) - dt;
+          if (cop.wait > 0) return;
+          var goal = null;
+          if (wanted && eyes) goal = { x: player.x, y: player.y };
+          else if (wanted && wantedAt) goal = wantedAt;
+          if (goal && (cop.x !== goal.x || cop.y !== goal.y)) {
+            var step = bfs(cop.x, cop.y, goal.x, goal.y)[0];
+            if (step) { cop.wait = 0.55; hop(cop, step.x, step.y); }
+          } else if (!wanted) {
+            var roam = neighbors(cop.x, cop.y);
+            var pick = roam[Math.floor(Math.random() * roam.length)];
+            if (pick && Math.random() < 0.45) { cop.wait = 0.7; hop(cop, pick.x, pick.y); }
+          }
+        });
+        if (wanted && state !== "cop" && state !== "end" && copCooldown <= 0 && copClose()) {
+          openCopPrompt();
+        }
+      }
+      function resize() {
+        var rect = canvas.getBoundingClientRect();
+        canvas.width = Math.max(320, rect.width);
+        canvas.height = Math.max(240, rect.height);
+      }
+      function cellRect() {
+        var pad = 18;
+        var pitch = Math.min((canvas.width - pad * 2) / BLOCKS, (canvas.height - pad * 2) / BLOCKS);
+        var ox = (canvas.width - pitch * BLOCKS) / 2;
+        var oy = (canvas.height - pitch * BLOCKS) / 2;
+        return { pitch: pitch, ox: ox, oy: oy, road: Math.max(7, pitch * 0.2) };
+      }
+      function drawCone(cop, grid) {
+        ctx.fillStyle = "rgba(210, 210, 210, 0.28)";
+        ctx.beginPath();
+        var copView = viewPos(cop);
+        ctx.moveTo(grid.ox + copView.x * grid.pitch, grid.oy + copView.y * grid.pitch);
+        for (var i = -6; i <= 6; i++) {
+          var angle = cop.facing + i * 0.1;
+          var reach = 3.1;
+          for (var d = 0.2; d <= 3.1; d += 0.2) {
+            if (insideBlock(copView.x + Math.cos(angle) * d, copView.y + Math.sin(angle) * d)) { reach = d; break; }
+          }
+          ctx.lineTo(grid.ox + (copView.x + Math.cos(angle) * reach) * grid.pitch, grid.oy + (copView.y + Math.sin(angle) * reach) * grid.pitch);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      function drawToken(x, y, shape, color, grid) {
+        var cx = grid.ox + x * grid.pitch;
+        var cy = grid.oy + y * grid.pitch;
+        var r = grid.road * 0.28;
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "rgba(255,255,255,0.75)";
+        ctx.lineWidth = 1.5;
+        if (shape === "square") {
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+          ctx.strokeRect(cx - r, cy - r, r * 2, r * 2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      function drawBlock(bx, by, grid) {
+        var inset = grid.road / 2;
+        var x = grid.ox + bx * grid.pitch + inset;
+        var y = grid.oy + by * grid.pitch + inset;
+        var w = grid.pitch - grid.road;
+        var h = w;
+        ctx.fillStyle = "#10041c";
+        ctx.fillRect(x, y, w, h);
+        var count = 3 + ((bx * 3 + by) % 3);
+        for (var i = 0; i < count; i++) {
+          var bw = w * (0.16 + ((bx + i * 5) % 4) * 0.04);
+          var bh = h * (0.38 + ((bx * 5 + by * 9 + i * 7) % 45) / 100);
+          var gap = (w - count * bw) / (count + 1);
+          var bx0 = x + gap + i * (bw + gap);
+          var by0 = y + h - bh - 3;
+          ctx.fillStyle = i % 2 ? "#241038" : "#1a0c2c";
+          ctx.fillRect(bx0, by0, bw, bh);
+          ctx.fillStyle = "rgba(45, 226, 230, 0.35)";
+          for (var wy = by0 + 4; wy < by0 + bh - 4; wy += 6) {
+            ctx.fillRect(bx0 + 2, wy, 2, 2);
+          }
+        }
+      }
+      function drawPlayer(grid) {
+        var you = viewPos(player);
+        var cx = grid.ox + you.x * grid.pitch;
+        var cy = grid.oy + you.y * grid.pitch;
+        var mask = grid.road * 0.46;
+        if (player.shape === "square") {
+          var carSize = grid.road * 0.78;
+          ctx.fillStyle = "#f4f7ff";
+          ctx.strokeStyle = "rgba(255,255,255,0.8)";
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - carSize / 2, cy - carSize / 2, carSize, carSize);
+          ctx.strokeRect(cx - carSize / 2, cy - carSize / 2, carSize, carSize);
+        }
+        ctx.fillStyle = "#161616";
+        ctx.beginPath();
+        ctx.arc(cx, cy, mask, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f4f7ff";
+        ctx.fillRect(cx - mask * 0.62, cy - mask * 0.12, mask * 0.38, mask * 0.2);
+        ctx.fillRect(cx + mask * 0.24, cy - mask * 0.12, mask * 0.38, mask * 0.2);
+      }
+      function draw() {
+        var grid = cellRect();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#07010f";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "rgba(45, 226, 230, 0.55)";
+        ctx.lineWidth = grid.road;
+        ctx.lineCap = "square";
+        ctx.beginPath();
+        for (var i = 0; i <= BLOCKS; i++) {
+          ctx.moveTo(grid.ox, grid.oy + i * grid.pitch);
+          ctx.lineTo(grid.ox + BLOCKS * grid.pitch, grid.oy + i * grid.pitch);
+          ctx.moveTo(grid.ox + i * grid.pitch, grid.oy);
+          ctx.lineTo(grid.ox + i * grid.pitch, grid.oy + BLOCKS * grid.pitch);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 43, 214, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        for (var by = 0; by < BLOCKS; by++) {
+          for (var bx = 0; bx < BLOCKS; bx++) drawBlock(bx, by, grid);
+        }
+        cops.forEach(function (cop) { if (cop.hp > 0) drawCone(cop, grid); });
+        parked.forEach(function (spot) { drawToken(spot.x, spot.y, "square", "#d7d7e6", grid); });
+        drawToken(dealers.east.x, dealers.east.y, "circle", "#b06bff", grid);
+        drawToken(dealers.west.x, dealers.west.y, "square", "#b06bff", grid);
+        drawToken(viewPos(cartel).x, viewPos(cartel).y, "square", "#ff3355", grid);
+        if (!car.taken) drawToken(car.x, car.y, "square", "#f4f7ff", grid);
+        people.forEach(function (person) {
+          if (person.hp <= 0) return;
+          var spot = viewPos(person);
+          drawToken(spot.x, spot.y, person.shape, person.color, grid);
+        });
+        cops.forEach(function (cop) {
+          if (cop.hp <= 0) return;
+          var seen = viewPos(cop);
+          var point = { x: grid.ox + seen.x * grid.pitch, y: grid.oy + seen.y * grid.pitch };
+          var rw = grid.road * 0.7;
+          var rh = grid.road * 0.34;
+          ctx.fillStyle = cop.flash % 2 ? "#ff2a2a" : "#2a6dff";
+          ctx.fillRect(point.x - rw / 2, point.y - rh / 2, rw, rh);
+          var barW = grid.road * 0.9;
+          var frac = Math.max(0, cop.hp / cop.maxHp);
+          ctx.fillStyle = "#3a1020";
+          ctx.fillRect(point.x - barW / 2, point.y + rh, barW, 3);
+          ctx.fillStyle = "#ff4d6a";
+          ctx.fillRect(point.x - barW / 2, point.y + rh, barW * frac, 3);
+        });
+        drawPlayer(grid);
+      }
+      function frame(now) {
+        var dt = Math.min(0.05, (now - last) / 1000 || 0);
+        last = now;
+        stepPlayer(dt);
+        stepWorld(dt);
+        draw();
+        paintHud();
+        requestAnimationFrame(frame);
+      }
+      var PIXEL_INK = { ".": "transparent", k: "#111", w: "#f4f7ff", g: "#3dff7a", p: "#c6ff5c", b: "#7ec8ff", y: "#ffe36b", r: "#ff4d6a", n: "#c9854a", d: "#6b4a32" };
+      var PIXEL_ART = {
+        weed: ["..gggg..", ".gwwwwg.", "gwwpwwwg", "gwwwwwpg", ".gwwwg..", "..ggg...", "...g....", "........"],
+        heroin: ["........", "..nnnn..", ".nwwwwn.", "nwwdwwwn", ".nwwwwn.", "..nnnn..", "........", "........"],
+        meth: ["..bbbb..", ".bwwwwb.", "bwwbwwwb", ".bwwwwb.", "..bbbb..", "........", "........", "........"],
+        premium: ["..pppp..", ".pwwwwp.", "pwwgwwwp", ".pwwwwp.", "..pppp..", "...p....", "........", "........"],
+        coke: ["..wwww..", ".wwwwww.", "wwwwwwww", ".wwwwww.", "..wwww..", "........", "........", "........"],
+        pills: ["..rrrr..", ".ryyyyr.", "ryrrrryr", ".ryyyyr.", "..rrrr..", "........", "........", "........"],
+        pistol: ["........", "kkkk....", "kwwkkkk.", ".kkkkkk.", "..kk....", "..k.....", "........", "........"],
+        ticket: ["yyyyyyy.", "ywwwwwwy", "ywwwwwwy", "ywwwwwwy", "yyyyyyy.", "........", "........", "........"],
+        car: ["..yyyy..", ".ykkkyy.", "ykwwyky.", ".ykkky..", "..yyyy..", "........", "........", "........"],
+        suv: ["yyyyyy..", "ykkkkyy.", "ykwwyky.", "ykkkky..", "yyyyyy..", "........", "........", "........"],
+        van: ["yyyyyyy.", "ykkkkky.", "ykwwyky.", "ykkkkky.", "yyyyyyy.", "........", "........", "........"]
+      };
+      var ITEM_INFO = {
+        weed: { name: "Baggie of weed", buff: "Dumb prompts show up more, and the garbage can works 30%.", damage: "", armor: "" },
+        heroin: { name: "Heroin", buff: "Movement turns sporadic.", damage: "", armor: "" },
+        meth: { name: "Meth", buff: "Movement turns sporadic.", damage: "", armor: "" },
+        premium: { name: "Premium weed", buff: "", damage: "", armor: "" },
+        coke: { name: "Brick of cocaine", buff: "Fight wins rise by 20%.", damage: "", armor: "" },
+        pills: { name: "Designer pills", buff: "Drug sell prices rise by 15%.", damage: "", armor: "" },
+        pistol: { name: "Pistol", buff: "", damage: "2.5–5.0", armor: "" },
+        ticket: { name: "Train ticket", buff: "Unlocks Take the train.", damage: "", armor: "" },
+        car: { name: "Car key", buff: "Unlocks the car, its inventory, and Drive out.", damage: "", armor: "" },
+        suv: { name: "SUV key", buff: "Unlocks Drive out in the SUV.", damage: "", armor: "" },
+        van: { name: "Utility van key", buff: "Unlocks Drive out in the utility van.", damage: "", armor: "" }
+      };
+      function pixelIcon(id) {
+        var rows = PIXEL_ART[id] || PIXEL_ART.ticket;
+        return "<span class=\"px\">" + rows.map(function (row) {
+          return "<span>" + row.split("").map(function (ch) {
+            return "<i style=\"background:" + PIXEL_INK[ch] + "\"></i>";
+          }).join("") + "</span>";
+        }).join("") + "</span>";
+      }
+      function inventoryCards(bag, includeGear) {
+        var cards = [];
+        DRUGS.forEach(function (id) {
+          var count = bag[id] || 0;
+          if (count > 0) cards.push({ id: id, count: count });
+        });
+        if (includeGear) {
+          ["pistol", "ticket", "car", "suv", "van"].forEach(function (id) {
+            if (keys[id]) cards.push({ id: id, count: 1 });
+          });
+        }
+        if (!cards.length) return "<p>Empty.</p>";
+        return "<div class=\"inv-grid\">" + cards.map(function (card) {
+          var info = ITEM_INFO[card.id];
+          var price = CATALOG[card.id] ? sellPrice(card.id) : 0;
+          return "<div class=\"inv-card\">" + pixelIcon(card.id) +
+            "<b>" + info.name + "</b>x" + card.count +
+            (info.buff ? "<div>Buff: " + info.buff + "</div>" : "") +
+            (info.damage ? "<div>Damage: " + info.damage + "</div>" : "") +
+            (info.armor ? "<div>Armor: " + info.armor + "</div>" : "") +
+            "<div>Sell $" + price + "</div></div>";
+        }).join("") + "</div>";
+      }
+      function showInventory() {
+        if (state === "bag") {
+          if (opening) showOpening();
+          else showActions();
+          return;
+        }
+        state = "bag";
+        promptEl.innerHTML = "<div id=\"inventory-view\"><b>Inventory</b>" + inventoryCards(inventory, true) +
+          (player.shape === "square" ? "<b>Car</b>" + inventoryCards(vehicleInv, false) : "") +
+          "<button class=\"choice\" id=\"close-bag\"><b>Close</b></button></div>";
+        document.getElementById("close-bag").addEventListener("click", function () {
+          if (opening) showOpening();
+          else showActions();
+        });
+        log(player.shape === "square" ? "You and the car are both packed." : "Your backpack.");
+        paintHud();
+      }
+      document.getElementById("bag").addEventListener("click", function () {
+        if (state === "moving" || state === "end" || state === "cop") return;
+        showInventory();
+      });
+      document.getElementById("dealer").addEventListener("click", function () {
+        if (state === "moving" || state === "end" || state === "cop") return;
+        state = "choose";
+        setButtons([
+          { title: "East Dealer", detail: "Purple circle. Weed, heroin, meth, and a pistol.", run: function () { go(dealers.east, function () { showShop("east"); }); } },
+          { title: "West Dealer", detail: "Purple square. Premium weed, cocaine, designer pills, and a pistol.", run: function () { go(dealers.west, function () { showShop("west"); }); } },
+          { title: "Sell to citizen", detail: "Walk to the closest green circle. They buy up to 10 items total. The pistol can be sold. Keys cannot.", run: sellToCitizen },
+          { title: "Sell to cartel", detail: "Walk to the red square. No quantity limit. 10% chance you get jumped.", run: sellToCartel },
+          { title: "Nevermind", small: true, run: showActions }
+        ]);
+      });
+      document.getElementById("extract").addEventListener("click", function () {
+        if (state === "moving" || state === "end" || state === "cop") return;
+        showExtract();
+      });
+      document.getElementById("again").addEventListener("click", function () { window.location.reload(); });
+      window.addEventListener("resize", resize);
+      resize();
+      paintHud();
+      showOpening();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
