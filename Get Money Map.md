@@ -10,8 +10,11 @@ Circles are people on foot. Squares are people in a vehicle.
 - The car is a **white square**, someone in that vehicle. Driving it out requires the [[Get Money Items|car key]]. Once the player is in it, that square is drawn under the ski mask, the car inventory opens, and **Drive out in the car** unlocks on [[Get Money Prompts|Extract]].
 - Non-hostile NPCs are **green circles**. They meander around the city. They do not attack.
 - Hostile civilians are **orange**. An orange circle is on foot. An orange square is in a vehicle.
-- The **East Dealer** is a stationary purple circle, on foot. The **West Dealer** is a stationary purple square, in a vehicle. Both sell a pistol. Open them from the purple weed-leaf button beside **Extract**. See [[Get Money Prompts]].
-- The **cartel** is a red square on the roads. It moves to a new random spot every 3 minutes. **Sell to cartel** walks you to wherever that square is.
+- The **East Dealer** is a stationary purple circle, on foot. The **West Dealer** is a stationary purple square, in a vehicle. Open them from the purple weed-leaf button beside **Extract**. See [[Get Money Prompts]].
+- The **Arms Dealer** is a stationary gold circle. The button beside the weed leaf is the same size and shows a small AK-47. That dealer sells the [[Get Money Items|pistol, AK-47, armor vest, and bandages]].
+- **Jerry** is a stationary yellow circle. The house button next to the dealer button walks you to him when you do not own an apartment. He sells the apartment for **$1500**. Inside, the street is hidden and the prompts are the stash and the plants. See [[Get Money Prompts|Apartment]].
+- Each cop has **50** health. When one dies, another spawns on the opposite side of the map from the player.
+- The **cartel** is a red square on the roads. It moves to a new random spot every 3 minutes. **Sell to cartel** walks you to wherever that square is. If a jump's **Run** fails, that icon becomes a red circle and follows you. See [[Get Money Prompts|Sell drugs]].
 
 ## Layout still open
 

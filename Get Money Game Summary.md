@@ -17,8 +17,10 @@ You win the round by clicking **Extract** and then escaping. That money is kept 
 - **Car:** a white square, someone in that vehicle
 - **Non-hostile NPCs:** green circles that meander around the city
 - **Hostile civilians:** an orange circle on foot, or an orange square in a vehicle
-- **East Dealer:** a stationary purple circle. Sells weed, heroin, meth, and a [[Get Money Items|pistol]].
-- **West Dealer:** a stationary purple square. Sells premium weed, cocaine, designer pills, and a pistol.
+- **East Dealer:** a stationary purple circle. Sells weed, heroin, and meth.
+- **West Dealer:** a stationary purple square. Sells premium weed, cocaine, designer pills, and weed plants.
+- **Jerry:** a yellow circle. Sells the [[Get Money Prompts|apartment]] for $1500.
+- **Arms Dealer:** a gold circle, with an AK-47 on its button. Sells the [[Get Money Items|pistol, AK-47, armor vest, and bandages]].
 - **Cartel:** a red square that moves to a new road spot every 3 minutes. See [[Get Money Prompts|Sell to cartel]].
 - **City:** a 6x6 grid, top-down, matching the start screen
 
@@ -34,7 +36,7 @@ Circles are people on foot. Squares are people in a vehicle.
 
 ## Not decided yet
 
-- The chances on each [[Get Money Prompts|Extract]] option to work, backfire, or gain and lose nothing
+- The chances on each [[Get Money Prompts|Extract]] option while you are **Wanted**. Not Wanted is already **100%**
 - What a backfire does, besides going against you
 - How long a smoked bag of weed lasts, and how much more often dumb prompts are offered
 - SUV key and utility van key prices, and a way to buy them

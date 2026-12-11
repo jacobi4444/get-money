@@ -28,7 +28,7 @@ Clicking it does not leave by itself. The prompts change to escape options:
 - **Drive out** can be selected only if you have the matching [[Get Money Items|key]]: the car key, the SUV key, or the utility van key.
 - **Walk out** needs nothing. It has a higher risk of getting **BUSTED**, because you are on foot and slower.
 
-The chances for each escape prompt to work, backfire, or gain and lose nothing are not set yet. Access to a helicopter is not an item yet. The car on the [[Get Money Map]] is a white square.
+If you are not **Wanted**, an unlocked escape works every time. While you are **Wanted**, those chances are not set yet. Access to a helicopter is not an item yet. The car on the [[Get Money Map]] is a white square.
 
 ## Losing the round
 
@@ -45,7 +45,7 @@ Fighting the cops can get you killed instead of arrested. Either way the round m
 
 A punch deals **1–2** damage. The low number is a normal hit. The high number in any damage range is the **critical** hit.
 
-Critical damage has a **10%** chance on any damage method. The pistol's **2.5–5.0** range works the same way: 2.5 on a normal hit, 5.0 on a critical hit. Carrying the pistol also raises every prompt's chance to **work** by **10%**. See [[Get Money Items#Pistol|Pistol]].
+Critical damage has a **10%** chance on any damage method. A successful fight with the [[Get Money Items|pistol]] deals **20–35**. A successful fight with the [[Get Money Items|AK-47]] deals **35–50**. The high number is the critical hit. If you carry both, the fight uses the AK-47. Carrying the pistol raises every prompt's chance to **work** by **10%**. Carrying the [[Get Money Items|AK-47]] raises it by **35%**. Both apply when you have both. An [[Get Money Items|armor vest]] adds **25** health.
 
 ## Round money
 
@@ -75,7 +75,7 @@ Each cop has a **vision cone**: light grey and mostly transparent. Buildings blo
 
 **Run**, **Hide**, **Fight**, or **Surrender to the feds** appears only when you are **Wanted** and a cop comes within range. That cop stops. Those prompts are the only choices until you get away, the cop is down, or you surrender. See [[Get Money Prompts#Cop radius|Surrender to the feds]].
 
-A lost fight takes 20 health. A win damages the cop. Each cop's health bar is half of the player's health, so a player at 100 faces a cop at 50. Failing to run deals 25 damage and brings the same three choices back. Health at zero is **BUSTED**, and the round money is gone.
+A lost fight takes 20 health. A win damages the cop. Each cop has **50** health. When that cop's health hits zero, another cop spawns on the opposite side of the [[Get Money Map]] from you and takes that cop's place. Failing to run deals 25 damage and brings the same choices back. Health at zero is **BUSTED**, and the round money is gone.
 
 The size of the radius is not set yet.
 
@@ -85,9 +85,15 @@ The size of the radius is not set yet.
 
 **Wanted** appears 3 seconds after a robbery or an assault.
 
+If you get away and no cop sees you for **12** seconds, **Wanted** goes away. A cop seeing you starts those 12 seconds over. See [[Get Money Prompts#Cop radius|Run]].
+
 Selling an illegal substance does not make you wanted. Weed, meth, and heroin count as illegal substances. If a cop sees that sale while you are not wanted, you become wanted immediately and every cop chases you. A cop sees you when you are inside that cop's vision cone.
 
 Cops who cannot see you do not take the most effective path. They drive toward the place where the wanted status started. If another cop has eyes on you, the rest of the cops know where you are and can go there.
+
+## Apartment
+
+Jerry sells the apartment for **$1500**. Inside, the street pauses. The stash is base storage at the apartment. Weed plants grow there: **6** slots, and every **30** seconds each planted one adds **5** baggies of weed to the stash. See [[Get Money Prompts|Apartment]].
 
 ## Related
 
