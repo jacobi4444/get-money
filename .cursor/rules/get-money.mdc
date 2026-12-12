@@ -1,0 +1,34 @@
+---
+description: Get Money agent rules. Read AGENTS.md, the Get Money Issues note, and the matching skill before editing.
+alwaysApply: true
+---
+
+# Get Money
+
+Read [AGENTS.md](../../AGENTS.md), then [Get Money Issues.md](../../Get%20Money%20Issues.md), then the one matching skill under `.cursor/skills/` before editing.
+
+## Ownership
+
+- `game.html` — prompts, `bfsWalk`, `bfsRoad`, entity grid positions
+- `assets/city.js` — meshes, `instance`, `addStatic`, ground height
+- `assets/city-models.js` — catalog; do not hand-edit
+- `Get Money Map.md` — block truth; park is grid `(1,4)`
+- `QA-FIX-NOW.md` — open ticket, not a license to edit several systems at once
+
+## One change
+
+Touch one system. Call the function that already owns it. Do not add a second pathfinder, navmesh, waypoint list, or a one-off scale on a single GLB.
+
+- People use `bfsWalk` and sidewalk stands. Vehicles use `bfsRoad` and curb parking.
+- Props and buildings go through `instance` and `addStatic`. Feet and ordinary props use `groundHeightAt`. Negative lift is only for a pit.
+- Buildings keep door height at least `2.2`. If the lot cannot, pick another catalog id.
+
+After any `assets/city.js` edit, bump `city.js?v=` in `game.html`. Run the checks in `.cursor/skills/preview-verify/SKILL.md` before saying the change is done.
+
+## Issues
+
+`Get Money Issues.md` (`[[Get Money Issues]]`) is the vault list.
+
+At the start of every task, read the open bullets. If one already says **Next run**, do that step when it is this task's system. Otherwise pick the highest-leverage open issue and write the single cheapest next step on it.
+
+While you work, append every blocker, wrong turn, and failed check. Each new bullet includes **Next run**. Before you finish, update the bullet you touched. Move it to **Done** only after that step is verified.

@@ -33,6 +33,7 @@ Circles are people on foot. Squares are people in a vehicle.
 - [[Get Money Items]]
 - [[Get Money Prompts]]
 - [[Get Money Start Screen]]
+- [[Get Money Issues]]
 
 ## Not decided yet
 

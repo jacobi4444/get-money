@@ -28,6 +28,8 @@
     }
     #map { min-width: 0; min-height: 0; position: relative; background: #120218; }
     #map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #city3d { display: none; pointer-events: none; background: transparent; }
+    #city { z-index: 1; }
     #tip {
       position: absolute;
       display: none;
@@ -41,6 +43,37 @@
       white-space: nowrap;
     }
     #tip.on { display: block; }
+    #view-toggle, #game-menu {
+      position: absolute;
+      top: 12px;
+      z-index: 40;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 10px;
+      border: 2px solid var(--cyan);
+      background: rgba(7, 1, 15, 0.9);
+      color: #f7fbff;
+      font-size: 22px;
+      line-height: 38px;
+      text-align: center;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    #view-toggle { right: 12px; }
+    #game-menu {
+      left: 12px;
+      font-weight: 700;
+      font-size: 26px;
+      letter-spacing: -0.04em;
+    }
+    #view-toggle:hover, #game-menu:hover { background: rgba(45, 226, 230, 0.22); }
+    #view-toggle.on {
+      border-color: var(--led);
+      background: rgba(198, 255, 92, 0.2);
+    }
+    #view-toggle[hidden] { display: none !important; }
     aside {
       display: flex;
       flex-direction: column;
@@ -88,6 +121,55 @@
     button.prompt b, button.choice b { display: block; font-size: 16px; }
     button.prompt small, button.choice small { color: rgba(243, 255, 255, 0.75); }
     button.prompt:hover, button.choice:hover { background: rgba(45, 226, 230, 0.14); }
+    .qty-picker {
+      border: 2px solid var(--cyan);
+      background: rgba(4, 0, 16, 0.78);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .qty-picker .qty-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .qty-picker .qty-head span { font-size: 13px; color: rgba(243, 255, 255, 0.75); }
+    .qty-picker .qty-num {
+      width: 4.5em;
+      border: 1px solid var(--led);
+      background: rgba(6, 1, 14, 0.95);
+      color: var(--led);
+      font: 700 22px/1.1 "Courier New", monospace;
+      text-align: center;
+      padding: 4px 6px;
+      border-radius: 4px;
+      -moz-appearance: textfield;
+    }
+    .qty-picker .qty-num::-webkit-outer-spin-button,
+    .qty-picker .qty-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .qty-picker .qty-num:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(198, 255, 92, 0.35);
+    }
+    .qty-picker .qty-slider {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+    .qty-picker .qty-range {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(243, 255, 255, 0.55);
+      font-family: "Courier New", monospace;
+    }
+    .qty-picker .qty-total {
+      font-size: 14px;
+      color: var(--led);
+      font-family: "Courier New", monospace;
+    }
     .side-buttons { display: flex; justify-content: space-between; align-items: center; }
     .orb-pair { display: flex; gap: 10px; }
     #inventory-view { display: flex; flex-direction: column; gap: 8px; }
@@ -112,19 +194,21 @@
     button.orb.dealer { border-color: #b06bff; background: #2a0a44; color: #d7b3ff; }
     button.orb.arms { border-color: #e2b657; background: #2a2208; color: #f0d48a; }
     button.orb.home { border-color: #ffe36b; background: #2a2208; color: #ffe36b; }
-    button.orb.arms svg { display: block; margin: 0 auto; }
+    button.orb.cars { border-color: #7ec8ff; background: #071826; color: #9fd6ff; }
+    button.orb.arms svg, button.orb.cars svg { display: block; margin: 0 auto; }
     button.orb:disabled { opacity: 0.35; cursor: default; }
     #end {
       display: none;
       position: fixed;
       inset: 0;
+      z-index: 20;
       background: rgba(7, 1, 15, 0.88);
       align-items: center;
       justify-content: center;
       text-align: center;
     }
     #end.on { display: flex; }
-    #end .card { max-width: 460px; padding: 24px; border: 2px solid var(--magenta); }
+    #end .card { max-width: 460px; padding: 24px; border: 2px solid var(--magenta); background: #0c0416; position: relative; z-index: 21; }
     #end h1 { font-family: Impact, sans-serif; font-style: italic; margin: 0 0 8px; }
     a.menu {
       color: var(--cyan);
@@ -139,7 +223,13 @@
 </head>
 <body>
   <div id="wrap">
-    <div id="map"><canvas id="city"></canvas><div id="tip"></div></div>
+    <div id="map">
+      <canvas id="city3d"></canvas>
+      <canvas id="city"></canvas>
+      <button type="button" id="game-menu" title="Menu" aria-label="Menu">=</button>
+      <button type="button" id="view-toggle" title="Toggle top-down view" aria-label="Toggle top-down view">👁</button>
+      <div id="tip"></div>
+    </div>
     <aside>
       <div class="stats">
         <div class="stat"><span>ROUND</span><strong id="money">$0</strong></div>
@@ -155,6 +245,11 @@
         <div class="orb-pair">
           <button class="orb dealer" id="dealer" title="Dealers">&#127807;</button>
           <button class="orb home" id="home" title="Home">&#127968;</button>
+          <button class="orb cars" id="cars" title="Car dealership" aria-label="Car dealership">
+            <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+              <path fill="currentColor" d="M6 14l2.2-5.2A3 3 0 0 1 11 7h10a3 3 0 0 1 2.8 1.8L26 14h1a2 2 0 0 1 2 2v5h-2.1a3.5 3.5 0 0 1-6.8 0h-6.2a3.5 3.5 0 0 1-6.8 0H5v-5a2 2 0 0 1 1-2zm4.5 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.2 14h13.6l-1.5-3.5A1 1 0 0 0 20.4 10H11.6a1 1 0 0 0-.9.5L9.2 14z"/>
+            </svg>
+          </button>
           <button class="orb arms" id="arms" title="Arms dealer" aria-label="Arms dealer">
             <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
               <path fill="currentColor" d="M3 15h14l1.5-3H30v3h-8l-1 2h-3v7h-3v-7h-2l-2.5 5H8l2.2-5H3z"/>
@@ -163,7 +258,7 @@
           <button class="orb" id="extract" title="Extract">&#127939;</button>
         </div>
       </div>
-      <a class="menu" href="index.html">Back to title</a>
+      <p style="margin:0;font-size:11px;color:rgba(247,251,255,0.55)">City models by Polyfork, CC BY 4.0.</p>
     </aside>
   </div>
   <div id="end">
@@ -174,10 +269,14 @@
       <div><a class="menu" href="index.html">Back to title</a></div>
     </div>
   </div>
+  <script src="vendor/three.min.js"></script>
+  <script src="assets/city-models.js?v=d4-dealership1"></script>
+  <script src="assets/city.js?v=curb-step1"></script>
   <script>
     (function () {
       var BLOCKS = 6;
       var CONE_REACH = 3.1 * 0.85;
+      var CONE_HALF = 0.7;
       var DRUGS = ["weed", "heroin", "meth", "premium", "coke", "pills"];
       var CATALOG = {
         weed: { name: "Baggie of weed", buy: 10, sell: 20 },
@@ -218,24 +317,324 @@
       var wantedAt = null;
       var pendingWanted = null;
       var copCooldown = 0;
-      var player = { x: 0, y: 1, path: [], shape: "circle" };
-      var CAR_TRIES = 7;
-      var car = { x: 4, y: 3, taken: false, tries: 0 };
-      var parked = [{ x: 2, y: 5, tries: 0 }, { x: 5, y: 2, tries: 0 }, { x: 1, y: 4, tries: 0 }];
+      // Sidewalk offset matches city.js: (ROAD_W/2 + WALK_W/2) / STEP
+      var SW = 0.182;
+      // Curb parking on asphalt beside the sidewalk (ROAD_HALF≈0.139). Drive on road centers.
+      var CAR_PARK = 0.105;
+      var sidewalkNodes = [];
+      var sidewalkAdj = {};
+      var player = { x: SW, y: 1 - SW, path: [], shape: "circle", facing: 0 };
+      var CAR_TRIES = 3;
+      function carSide(facing) {
+        // Right-hand curb in grid space (+Y south): rotate facing 90° CCW.
+        return { x: -Math.sin(facing || 0), y: Math.cos(facing || 0) };
+      }
+      function snapFacing(dx, dy) {
+        if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 0 : Math.PI;
+        return dy >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
+      function cardinalFacing(face) {
+        return snapFacing(Math.cos(face || 0), Math.sin(face || 0));
+      }
+      function parkSpot(cellX, cellY, facing) {
+        var s = carSide(facing);
+        return { x: cellX + s.x * CAR_PARK, y: cellY + s.y * CAR_PARK, facing: facing };
+      }
+      function parkedAlong(ax, ay, facing) {
+        var fx = Math.cos(facing);
+        var fy = Math.sin(facing);
+        var s = carSide(facing);
+        return {
+          x: ax + fx * 0.5 + s.x * CAR_PARK,
+          y: ay + fy * 0.5 + s.y * CAR_PARK,
+          facing: facing,
+          tries: 0
+        };
+      }
+      // Same mid-block curb line as parked cars, but on the sidewalk strip (on foot).
+      function sidewalkAlong(ax, ay, facing) {
+        var fx = Math.cos(facing);
+        var fy = Math.sin(facing);
+        var s = carSide(facing);
+        return {
+          x: ax + fx * 0.5 + s.x * SW,
+          y: ay + fy * 0.5 + s.y * SW,
+          facing: facing
+        };
+      }
+      // Conversation space in front of a standing NPC (along their facing).
+      var DEALER_MEET = 0.14;
+      function standInFront(spot, dist) {
+        var face = spot.facing || 0;
+        var d = dist === undefined ? DEALER_MEET : dist;
+        return {
+          x: spot.x + Math.cos(face) * d,
+          y: spot.y + Math.sin(face) * d
+        };
+      }
+      function faceEachOther(a, b) {
+        if (!a || !b) return;
+        a.facing = Math.atan2(b.y - a.y, b.x - a.x);
+        b.facing = Math.atan2(a.y - b.y, a.x - b.x);
+      }
+      // Stand on the sidewalk strip beside a curb-parked vehicle (van / car).
+      function sidewalkBeside(spot) {
+        var face = spot.facing || 0;
+        var s = carSide(face);
+        var out = SW - CAR_PARK;
+        return { x: spot.x + s.x * out, y: spot.y + s.y * out };
+      }
+      function footMeetFor(goal) {
+        if (!goal) return null;
+        if (goal.meet) return { x: goal.meet.x, y: goal.meet.y };
+        if (goal.curb) return sidewalkBeside(goal);
+        return { x: goal.x, y: goal.y };
+      }
+      function appendFootMeet(path, sx, sy, meet) {
+        path = path ? path.slice() : [];
+        if (!meet) return path;
+        if (!path.length) {
+          if (Math.hypot(sx - meet.x, sy - meet.y) > 0.06) path.push({ x: meet.x, y: meet.y });
+          return path;
+        }
+        var last = path[path.length - 1];
+        if (Math.hypot(last.x - meet.x, last.y - meet.y) > 0.04) path.push({ x: meet.x, y: meet.y });
+        return path;
+      }
+      function simplifySidewalkPath(path) {
+        if (!path || path.length <= 2) return path || [];
+        var out = [{ x: path[0].x, y: path[0].y }];
+        for (var i = 1; i < path.length - 1; i++) {
+          var a = out[out.length - 1];
+          var b = path[i];
+          var c = path[i + 1];
+          var cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+          if (Math.abs(cross) > 0.0025) out.push({ x: b.x, y: b.y });
+        }
+        out.push({ x: path[path.length - 1].x, y: path[path.length - 1].y });
+        return out;
+      }
+      // One sidewalk corner at a junction — closest to the goal (never walk the 4-pad ring).
+      function sidewalkCornerToward(cx, cy, gx, gy) {
+        var options = [
+          { x: cx - SW, y: cy - SW },
+          { x: cx + SW, y: cy - SW },
+          { x: cx - SW, y: cy + SW },
+          { x: cx + SW, y: cy + SW }
+        ];
+        var best = options[0];
+        var bestD = 1e9;
+        for (var i = 0; i < options.length; i++) {
+          var o = options[i];
+          if (o.x < -0.001 || o.y < -0.001 || o.x > BLOCKS + 0.001 || o.y > BLOCKS + 0.001) continue;
+          var d = Math.hypot(o.x - gx, o.y - gy);
+          if (d < bestD) { bestD = d; best = o; }
+        }
+        return best;
+      }
+      // Door runs: road L/BFS with one corner each junction, then exact curb meet.
+      // Avoids bfsWalk's intersection pad loops that look like circling the block.
+      function pathToDoorMeet(sx, sy, meet) {
+        if (!meet) return [];
+        if (Math.hypot(sx - meet.x, sy - meet.y) <= 0.08) return [];
+        var sc = roadCell(sx, sy);
+        var gc = roadCell(meet.x, meet.y);
+        var cells = bfsRoad(sc.x, sc.y, gc.x, gc.y);
+        var route = [{ x: sc.x, y: sc.y }].concat(cells);
+        var path = [];
+        var startPad = sidewalkCornerToward(sc.x, sc.y, meet.x, meet.y);
+        if (Math.hypot(sx - startPad.x, sy - startPad.y) > 0.08) path.push(startPad);
+        var i;
+        for (i = 1; i < route.length; i++) {
+          var pad = sidewalkCornerToward(route[i].x, route[i].y, meet.x, meet.y);
+          var last = path.length ? path[path.length - 1] : { x: sx, y: sy };
+          if (Math.hypot(last.x - pad.x, last.y - pad.y) > 0.06) path.push(pad);
+        }
+        var end = path.length ? path[path.length - 1] : { x: sx, y: sy };
+        if (Math.hypot(end.x - meet.x, end.y - meet.y) > 0.05) path.push({ x: meet.x, y: meet.y });
+        return simplifySidewalkPath(path);
+      }
+      function cellOf(entity) {
+        var x = entity.vx === undefined ? entity.x : entity.vx;
+        var y = entity.vy === undefined ? entity.y : entity.vy;
+        return { x: Math.round(x), y: Math.round(y) };
+      }
+      function carTrip(sx, sy, gx, gy, opts) {
+        opts = opts || {};
+        var parkAtEnd = opts.park !== false;
+        var start = roadCell(sx, sy);
+        var goal = roadCell(gx, gy);
+        if (!street(goal.x, goal.y)) return [];
+        var cells = bfsRoad(start.x, start.y, goal.x, goal.y);
+        if (!cells.length) {
+          if (start.x === goal.x && start.y === goal.y) {
+            if (!parkAtEnd) return [];
+            var stayFace = cardinalFacing(opts.facing || 0);
+            var parkedHere = parkSpot(goal.x, goal.y, stayFace);
+            if (Math.hypot(sx - parkedHere.x, sy - parkedHere.y) <= 0.03) return [];
+            return [{ x: parkedHere.x, y: parkedHere.y, facing: stayFace, keepFace: true }];
+          }
+          return [];
+        }
+        var route = [{ x: start.x, y: start.y }].concat(cells);
+        var waypoints = [];
+        var f0 = snapFacing(route[1].x - route[0].x, route[1].y - route[0].y);
+        // Pull out into the road center while already facing travel direction.
+        if (Math.hypot(sx - start.x, sy - start.y) > 0.03) {
+          waypoints.push({ x: start.x, y: start.y, facing: f0, keepFace: true });
+        }
+        var i;
+        for (i = 1; i < route.length; i++) {
+          var face = snapFacing(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+          // Center-to-center so corners stay axis-aligned with the nose.
+          waypoints.push({ x: route[i].x, y: route[i].y, facing: face });
+        }
+        if (parkAtEnd) {
+          var finalFace = snapFacing(route[route.length - 1].x - route[route.length - 2].x, route[route.length - 1].y - route[route.length - 2].y);
+          var curb = parkSpot(goal.x, goal.y, finalFace);
+          waypoints.push({ x: curb.x, y: curb.y, facing: finalFace, keepFace: true });
+        }
+        return waypoints;
+      }
+      function ensureParked(entity) {
+        if (!entity || entity.shape !== "square") return;
+        if (sliding(entity)) return;
+        if (entity.path && entity.path.length) return;
+        var c = cellOf(entity);
+        if (!street(c.x, c.y)) return;
+        var face = cardinalFacing(entity.facing);
+        var curb = parkSpot(c.x, c.y, face);
+        if (Math.hypot(entity.x - curb.x, entity.y - curb.y) > 0.03) {
+          hop(entity, curb.x, curb.y, face, true);
+        } else {
+          entity.x = curb.x;
+          entity.y = curb.y;
+          entity.vx = curb.x;
+          entity.vy = curb.y;
+          entity.facing = face;
+        }
+      }
+      function hopStep(entity, step) {
+        if (!step) return;
+        hop(entity, step.x, step.y, step.facing, !!step.keepFace);
+      }
+      var car = parkedAlong(4, 3, 0);
+      car.taken = false;
+      var parked = [
+        parkedAlong(2, 5, 0),
+        parkedAlong(5, 2, Math.PI / 2),
+        parkedAlong(1, 4, Math.PI)
+      ];
+      var westVan = parkedAlong(5, 1, 0);
+      var westStand = sidewalkAlong(5, 1, 0);
+      var eastStand = sidewalkAlong(2, 2, Math.PI / 2);
+      var eastMeet = standInFront(eastStand);
+      var armsStand = sidewalkAlong(0, 5, 0);
+      var armsMeet = standInFront(armsStand);
       var dealers = {
-        east: { x: 2, y: 2, name: "East Dealer" },
-        west: { x: 5, y: 1, name: "West Dealer" },
-        arms: { x: 0, y: 5, name: "Arms Dealer" }
+        east: {
+          x: eastStand.x,
+          y: eastStand.y,
+          facing: eastStand.facing,
+          name: "East Dealer",
+          meet: { x: eastMeet.x, y: eastMeet.y }
+        },
+        west: {
+          x: westVan.x,
+          y: westVan.y,
+          facing: westVan.facing,
+          name: "West Dealer",
+          curb: true,
+          meet: { x: westStand.x, y: westStand.y }
+        },
+        arms: {
+          x: armsStand.x,
+          y: armsStand.y,
+          facing: armsStand.facing,
+          name: "Arms Dealer",
+          meet: { x: armsMeet.x, y: armsMeet.y }
+        }
+      };
+      // Mid-lot commercial yaw is Math.PI: kit +Z fronts face north (−grid Y).
+      // side: -1 = west of front center, 0 = center, +1 = east (supermarket corner entry ≈ NW).
+      function makeFrontEntry(bx, by, opts) {
+        opts = opts || {};
+        var side = opts.side || 0;
+        var doorX = bx + 0.5 + side * 0.16;
+        var doorY = by + 0.28;
+        var meetX = doorX;
+        var meetY = by + SW;
+        return {
+          x: meetX,
+          y: meetY,
+          meet: { x: meetX, y: meetY },
+          door: { x: doorX, y: doorY },
+          facing: Math.PI / 2,
+          cam: {
+            x: doorX,
+            y: by - (opts.camPull || 0.85),
+            h: opts.camH || 5.2,
+            lx: doorX,
+            ly: by + 0.48,
+            lh: opts.camLh || 1.9
+          }
+        };
+      }
+      // C1 / D2 supermarket: glazed corner entrance → NW after mid-lot yaw.
+      function makeConvenienceStore(bx, by, block) {
+        var entry = makeFrontEntry(bx, by, { side: -1 });
+        entry.block = block;
+        entry.name = "Convenience Store";
+        // Cam on this lot's north curb looking at the front — not pulled into the block
+        // across the street (D2 used to sit inside D1 and get blocked by that brick).
+        entry.cam = {
+          x: bx + 0.32,
+          y: by + 0.06,
+          h: block === "D2" ? 6.8 : 5.8,
+          lx: bx + 0.42,
+          ly: by + 0.5,
+          lh: 2.05
+        };
+        return entry;
+      }
+      var convenienceStores = [
+        makeConvenienceStore(2, 0, "C1"),
+        makeConvenienceStore(3, 1, "D2")
+      ];
+      // D4 auto-repair garage: kit front +Z → north bay doors at front center.
+      // Cam sits on D4's north curb (y > 3), not north of the street inside D3 bank.
+      var carDealership = (function () {
+        var bx = 3;
+        var by = 3;
+        var entry = makeFrontEntry(bx, by, { side: 0, camPull: 0.28, camH: 7.4, camLh: 2.6 });
+        entry.block = "D4";
+        entry.name = "Car Dealership";
+        entry.cam = {
+          x: bx + 0.5,
+          y: by + 0.1,
+          h: 7.4,
+          lx: bx + 0.5,
+          ly: by + 0.52,
+          lh: 2.6
+        };
+        return entry;
+      })();
+      var VEHICLE_KEYS = {
+        car: { key: "car", title: "Buy a car", price: 350, detail: "Saloon key. Unlocks Drive out in the car." },
+        suv: { key: "suv", title: "Buy an SUV", price: 550, detail: "Crossover key. Unlocks Drive out in the SUV." },
+        van: { key: "van", title: "Buy a utility van", price: 450, detail: "Van key. Unlocks Drive out in the utility van." }
       };
       var jerry = { x: 6, y: 2, name: "Jerry" };
-      var cartel = { x: 4, y: 1, vx: 4, vy: 1, path: [], nextMove: 0, slow: true, hp: 50, maxHp: 50, chase: false, shape: "square" };
+      var cartelPark = parkSpot(4, 1, 0);
+      var cartel = { x: cartelPark.x, y: cartelPark.y, vx: cartelPark.x, vy: cartelPark.y, path: [], nextMove: 0, slow: true, hp: 50, maxHp: 50, chase: false, shape: "square", facing: 0 };
       var opening = true;
+      var hostilePark = parkSpot(2, 3, 0);
       var people = [
-        { kind: "civ", x: 1, y: 3, color: "#3dff7a", shape: "circle", wait: 0 },
-        { kind: "civ", x: 4, y: 4, color: "#3dff7a", shape: "circle", wait: 0 },
-        { kind: "civ", x: 5, y: 4, color: "#3dff7a", shape: "circle", wait: 0 },
-        { kind: "hostile", x: 3, y: 1, color: "#ff8a1e", shape: "circle", hp: 6, wait: 0 },
-        { kind: "hostile", x: 2, y: 3, color: "#ff8a1e", shape: "square", hp: 8, wait: 0 }
+        { kind: "civ", x: 1, y: 3, color: "#3dff7a", shape: "circle", wait: 0, facing: 0 },
+        { kind: "civ", x: 4, y: 4, color: "#3dff7a", shape: "circle", wait: 0, facing: Math.PI },
+        { kind: "civ", x: 5, y: 4, color: "#3dff7a", shape: "circle", wait: 0, facing: Math.PI / 2 },
+        { kind: "hostile", x: 3, y: 1, color: "#ff8a1e", shape: "circle", hp: 6, wait: 0, facing: Math.PI },
+        { kind: "hostile", x: hostilePark.x, y: hostilePark.y, color: "#ff8a1e", shape: "square", hp: 8, wait: 0, facing: 0, path: [] }
       ];
       var cops = [
         { x: 0, y: 2, facing: 0, hp: 50, maxHp: 50, flash: 0, path: [], wait: 0.4, slow: true },
@@ -246,8 +645,19 @@
       var aiTick = 0;
 
       function keyOf(x, y) { return x + "," + y; }
+      function swKey(x, y) { return (Math.round(x * 1000) / 1000) + "," + (Math.round(y * 1000) / 1000); }
+      function parseSwKey(k) {
+        var bits = k.split(",");
+        return { x: Number(bits[0]), y: Number(bits[1]), k: k };
+      }
       function street(x, y) {
-        return x >= 0 && y >= 0 && x <= BLOCKS && y <= BLOCKS;
+        return x >= 0 && y >= 0 && x <= BLOCKS && y <= BLOCKS && Number.isInteger(x) && Number.isInteger(y);
+      }
+      function roadCell(x, y) {
+        return {
+          x: Math.max(0, Math.min(BLOCKS, Math.round(x))),
+          y: Math.max(0, Math.min(BLOCKS, Math.round(y)))
+        };
       }
       function insideBlock(x, y) {
         return Math.abs(x - Math.round(x)) > 0.16 && Math.abs(y - Math.round(y)) > 0.16;
@@ -257,17 +667,84 @@
           return { x: x + d[0], y: y + d[1] };
         }).filter(function (p) { return street(p.x, p.y); });
       }
-      function bfs(sx, sy, gx, gy) {
-        if (!street(gx, gy)) return [];
-        var q = [{ x: sx, y: sy }];
+      function addSidewalkNode(x, y) {
+        if (x < -0.001 || y < -0.001 || x > BLOCKS + 0.001 || y > BLOCKS + 0.001) return null;
+        var k = swKey(x, y);
+        if (!sidewalkAdj[k]) {
+          sidewalkAdj[k] = [];
+          sidewalkNodes.push(parseSwKey(k));
+        }
+        return k;
+      }
+      function linkSidewalk(a, b) {
+        if (!a || !b || a === b) return;
+        if (!sidewalkAdj[a] || !sidewalkAdj[b]) return;
+        if (sidewalkAdj[a].indexOf(b) < 0) sidewalkAdj[a].push(b);
+        if (sidewalkAdj[b].indexOf(a) < 0) sidewalkAdj[b].push(a);
+      }
+      function buildSidewalkGraph() {
+        sidewalkNodes = [];
+        sidewalkAdj = {};
+        var i, j;
+        for (i = 0; i <= BLOCKS; i++) {
+          for (j = 0; j <= BLOCKS; j++) {
+            var nw = addSidewalkNode(i - SW, j - SW);
+            var ne = addSidewalkNode(i + SW, j - SW);
+            var swN = addSidewalkNode(i - SW, j + SW);
+            var se = addSidewalkNode(i + SW, j + SW);
+            // Corner pads: walk around the junction, never through road center.
+            linkSidewalk(nw, ne);
+            linkSidewalk(ne, se);
+            linkSidewalk(se, swN);
+            linkSidewalk(swN, nw);
+          }
+        }
+        // Mid-block sidewalk runs between neighboring intersections.
+        for (i = 0; i < BLOCKS; i++) {
+          for (j = 0; j <= BLOCKS; j++) {
+            linkSidewalk(swKey(i + SW, j - SW), swKey(i + 1 - SW, j - SW));
+            linkSidewalk(swKey(i + SW, j + SW), swKey(i + 1 - SW, j + SW));
+          }
+        }
+        for (i = 0; i <= BLOCKS; i++) {
+          for (j = 0; j < BLOCKS; j++) {
+            linkSidewalk(swKey(i - SW, j + SW), swKey(i - SW, j + 1 - SW));
+            linkSidewalk(swKey(i + SW, j + SW), swKey(i + SW, j + 1 - SW));
+          }
+        }
+        // Drop dangling keys created by linkSidewalk before nodes existed.
+        Object.keys(sidewalkAdj).forEach(function (k) {
+          if (!sidewalkAdj[k]) return;
+          sidewalkAdj[k] = sidewalkAdj[k].filter(function (n) { return !!sidewalkAdj[n]; });
+        });
+      }
+      buildSidewalkGraph();
+      function nearestSidewalk(x, y) {
+        var best = null;
+        var bestD = 1e9;
+        for (var i = 0; i < sidewalkNodes.length; i++) {
+          var n = sidewalkNodes[i];
+          var d = Math.hypot(n.x - x, n.y - y);
+          if (d < bestD) {
+            bestD = d;
+            best = n;
+          }
+        }
+        return best;
+      }
+      function bfsRoad(sx, sy, gx, gy) {
+        var start = roadCell(sx, sy);
+        var goal = roadCell(gx, gy);
+        if (!street(goal.x, goal.y)) return [];
+        var q = [{ x: start.x, y: start.y }];
         var prev = {};
-        prev[keyOf(sx, sy)] = "";
+        prev[keyOf(start.x, start.y)] = "";
         while (q.length) {
           var cur = q.shift();
-          if (cur.x === gx && cur.y === gy) {
+          if (cur.x === goal.x && cur.y === goal.y) {
             var path = [];
-            var k = keyOf(gx, gy);
-            while (k && k !== keyOf(sx, sy)) {
+            var k = keyOf(goal.x, goal.y);
+            while (k && k !== keyOf(start.x, start.y)) {
               var bits = k.split(",");
               path.push({ x: Number(bits[0]), y: Number(bits[1]) });
               k = prev[k];
@@ -283,12 +760,48 @@
         }
         return [];
       }
+      function bfs(sx, sy, gx, gy) { return bfsRoad(sx, sy, gx, gy); }
+      function bfsWalk(sx, sy, gx, gy) {
+        var start = nearestSidewalk(sx, sy);
+        var goal = nearestSidewalk(gx, gy);
+        if (!start || !goal) return [];
+        if (start.k === goal.k) {
+          if (Math.hypot(sx - start.x, sy - start.y) > 0.03) return [{ x: start.x, y: start.y }];
+          return [];
+        }
+        var q = [start.k];
+        var prev = {};
+        prev[start.k] = "";
+        while (q.length) {
+          var cur = q.shift();
+          if (cur === goal.k) {
+            var path = [];
+            var k = goal.k;
+            while (k && k !== start.k) {
+              path.push(parseSwKey(k));
+              k = prev[k];
+            }
+            path.reverse();
+            if (Math.hypot(sx - start.x, sy - start.y) > 0.03) path.unshift({ x: start.x, y: start.y });
+            return path;
+          }
+          (sidewalkAdj[cur] || []).forEach(function (nk) {
+            if (prev[nk] !== undefined) return;
+            prev[nk] = cur;
+            q.push(nk);
+          });
+        }
+        return [];
+      }
       function randomStreet() {
         var options = [];
         for (var y = 0; y <= BLOCKS; y++) {
           for (var x = 0; x <= BLOCKS; x++) options.push({ x: x, y: y });
         }
         return options[Math.floor(Math.random() * options.length)];
+      }
+      function randomSidewalk() {
+        return sidewalkNodes[Math.floor(Math.random() * sidewalkNodes.length)];
       }
       function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
       function viewPos(entity) {
@@ -300,14 +813,37 @@
         };
       }
       function sliding(entity) { return entity.slideT !== undefined && entity.slideT < 1; }
-      function hop(entity, nx, ny) {
+      // Commit the visible mid-hop position before canceling a slide (avoids snap-back teleports).
+      function settleEntity(entity) {
+        if (!entity) return;
+        if (entity.vx !== undefined) entity.x = entity.vx;
+        if (entity.vy !== undefined) entity.y = entity.vy;
+        entity.slideT = 1;
+        entity.path = [];
+        entity.arrive = null;
+      }
+      var WALK_SLIDE = 3.6;
+      var PLAYER_RUN_MULT = 2.5;
+      function hop(entity, nx, ny, faceOverride, keepFace) {
         entity.fromX = entity.vx === undefined ? entity.x : entity.vx;
         entity.fromY = entity.vy === undefined ? entity.y : entity.vy;
         entity.toX = nx;
         entity.toY = ny;
         entity.slideT = 0;
-        entity.slideDur = entity.slow ? 0.95 : 0.36;
-        if (entity.facing !== undefined) entity.facing = Math.atan2(ny - entity.fromY, nx - entity.fromX);
+        var dx = nx - entity.fromX;
+        var dy = ny - entity.fromY;
+        var dist = Math.hypot(dx, dy);
+        // Duration from distance so short sidewalk hops stay at the same pace as long ones.
+        var walkSpeed = 1 / WALK_SLIDE;
+        var speed = walkSpeed;
+        if (entity.slow) speed = 1 / 9.5;
+        else if (entity === player && entity.shape !== "square") speed = walkSpeed * PLAYER_RUN_MULT;
+        else if (entity.shape === "square") speed = walkSpeed * (keepFace ? 0.85 : 1.45);
+        entity.slideDur = Math.max(0.08, dist / Math.max(speed, 0.0001));
+        // keepFace: curb pull-out / park-in slides sideways without turning the nose.
+        if (keepFace && faceOverride !== undefined) entity.facing = faceOverride;
+        else if (dx !== 0 || dy !== 0) entity.facing = Math.atan2(dy, dx);
+        else if (faceOverride !== undefined) entity.facing = faceOverride;
       }
       function tickSlide(entity, dt) {
         if (!sliding(entity)) {
@@ -315,7 +851,7 @@
           entity.vy = entity.y;
           return false;
         }
-        entity.slideT = Math.min(1, entity.slideT + dt / (entity.slideDur || 0.36));
+        entity.slideT = Math.min(1, entity.slideT + dt / (entity.slideDur || 3.6));
         entity.vx = entity.fromX + (entity.toX - entity.fromX) * entity.slideT;
         entity.vy = entity.fromY + (entity.toY - entity.fromY) * entity.slideT;
         if (entity.slideT < 1) return false;
@@ -326,6 +862,8 @@
         return true;
       }
       function copClose() {
+        // Inside a building (or home) cops cannot stop you at the door marker.
+        if (player.inStore || atHome) return false;
         return cops.some(function (cop) {
           return cop.hp > 0 && dist(viewPos(cop), viewPos(player)) <= 1.15;
         });
@@ -346,12 +884,12 @@
         document.getElementById("offshore").textContent = "$" + offshore;
         document.getElementById("best").textContent = "$" + best;
         document.getElementById("wanted").className = wanted ? "on" : "";
-        var locked = state === "moving" || state === "end" || state === "cop" || state === "cartel";
+        var locked = state === "moving" || state === "breaking" || state === "digging" || state === "end" || state === "cop" || state === "cartel";
         document.getElementById("dealer").disabled = locked || atHome;
         document.getElementById("arms").disabled = locked || atHome;
         document.getElementById("extract").disabled = locked || atHome;
         document.getElementById("home").disabled = locked;
-        document.getElementById("bag").disabled = state === "moving" || state === "end" || state === "cop" || state === "cartel";
+        document.getElementById("bag").disabled = locked;
       }
       function setButtons(list) {
         promptEl.innerHTML = "";
@@ -394,6 +932,14 @@
       function endRound(won, message) {
         state = "end";
         player.path = [];
+        player.inStore = false;
+        player.storeView = null;
+        player.store = null;
+        player.breakIn = false;
+        player.breakJob = null;
+        player.digTrash = false;
+        player.digJob = null;
+        clearCartelFollow();
         if (won) {
           offshore += money;
           if (money > best) best = money;
@@ -413,15 +959,16 @@
         unseenFor = 0;
         log("The cops lost sight of you. You are no longer Wanted.");
       }
-      function triggerWanted(x, y, delay) {
+      function triggerWanted(x, y, delay, delayMs) {
         unseenFor = 0;
         if (wanted) {
           if (x !== undefined) wantedAt = { x: x, y: y };
           return;
         }
         if (delay) {
-          pendingWanted = { at: performance.now() + 3000, x: x, y: y };
-          log("Something loud just happened. Wanted lands in 3 seconds.");
+          var wait = delayMs || 3000;
+          pendingWanted = { at: performance.now() + wait, x: x, y: y };
+          log("Something loud just happened. Wanted lands in " + Math.round(wait / 1000) + " seconds.");
           return;
         }
         wanted = true;
@@ -434,7 +981,7 @@
         var diff = angle - cop.facing;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        if (Math.abs(diff) > 0.7 || dist(cop, target) > CONE_REACH) return false;
+        if (Math.abs(diff) > CONE_HALF || dist(cop, target) > CONE_REACH) return false;
         var steps = Math.ceil(dist(cop, target) / 0.25);
         for (var i = 1; i < steps; i++) {
           var t = i / steps;
@@ -445,23 +992,82 @@
           if (insideBlock(x, y)) return false;
           if (cx === target.x && cy === target.y) continue;
           if (cx === cop.x && cy === cop.y) continue;
-          var blocker = people.some(function (p) { return p.x === cx && p.y === cy; });
-          if (blocker || (dealers.east.x === cx && dealers.east.y === cy) || (dealers.west.x === cx && dealers.west.y === cy) || (dealers.arms.x === cx && dealers.arms.y === cy) || (jerry.x === cx && jerry.y === cy) || (cartel.x === cx && cartel.y === cy)) return false;
+          var blocker = people.some(function (p) {
+            var pc = cellOf(p);
+            return pc.x === cx && pc.y === cy;
+          });
+          var cartelCell = cellOf(cartel);
+          var eastCell = roadCell(dealers.east.x, dealers.east.y);
+          var westCell = roadCell(dealers.west.x, dealers.west.y);
+          var armsCell = roadCell(dealers.arms.x, dealers.arms.y);
+          if (blocker || (eastCell.x === cx && eastCell.y === cy) || (westCell.x === cx && westCell.y === cy) || (armsCell.x === cx && armsCell.y === cy) || (jerry.x === cx && jerry.y === cy) || (cartelCell.x === cx && cartelCell.y === cy)) return false;
         }
         return true;
       }
       function anyCopSeesPlayer() {
+        if (player.inStore || atHome) return false;
         return cops.some(function (cop) { return copSees(viewPos(cop), viewPos(player)); });
       }
-      function go(goal, onArrive) {
+      function go(goal, onArrive, opts) {
+        opts = opts || {};
+        if (player.followCartel && !opts.cartelFollow) player.followCartel = false;
+        if (player.inStore) {
+          leaveStore(function () { go(goal, onArrive, opts); });
+          return;
+        }
         var target = { x: goal.x, y: goal.y };
         var missed = false;
-        if (buffs.hard > 0 && Math.random() < 0.55) {
-          target = randomStreet();
-          missed = !(target.x === goal.x && target.y === goal.y);
+        if (player.shape === "square") {
+          if (!opts.cartelFollow && buffs.hard > 0 && Math.random() < 0.55) {
+            target = randomStreet();
+            var wantCell = roadCell(goal.x, goal.y);
+            missed = target.x !== wantCell.x || target.y !== wantCell.y;
+            buffs.hard -= 1;
+          }
+          player.path = carTrip(player.x, player.y, target.x, target.y, {
+            facing: player.facing,
+            park: opts.park
+          });
+          player.arrive = function () {
+            ensureParked(player);
+            if (missed && state !== "end") {
+              log("The hard drug dumped you at the wrong place.");
+              showActions();
+              return;
+            }
+            onArrive();
+          };
+          if (!player.path.length) {
+            ensureParked(player);
+            // Cartel chase: empty trip means "already on this cell" — wait, do not arrive-recurse.
+            if (opts.cartelFollow) {
+              waitOnCartel(target);
+              return;
+            }
+            state = "choose";
+            player.arrive();
+            return;
+          }
+          state = "moving";
+          promptEl.innerHTML = "";
+          log(missed ? "Movement is sporadic." : "Pulling out and driving over.");
+          paintHud();
+          return;
+        }
+        var meet = footMeetFor(goal) || target;
+        if (!opts.cartelFollow && buffs.hard > 0 && Math.random() < 0.55) {
+          target = randomSidewalk();
+          meet = target;
+          var want = nearestSidewalk(goal.x, goal.y);
+          missed = !(want && target.k === want.k);
           buffs.hard -= 1;
         }
-        player.path = bfs(player.x, player.y, target.x, target.y);
+        // Sidewalk graph only has corner/junction nodes — append the real meet so
+        // mid-block curb vans (West Dealer) are not abandoned at the corner.
+        // Door/store meets also drop colinear zigzags and allow same-face curb hops.
+        player.path = opts.doorApproach
+          ? pathToDoorMeet(player.x, player.y, meet)
+          : simplifySidewalkPath(appendFootMeet(bfsWalk(player.x, player.y, meet.x, meet.y), player.x, player.y, meet));
         player.arrive = function () {
           if (missed && state !== "end") {
             log("The hard drug dumped you at the wrong place.");
@@ -470,14 +1076,22 @@
           }
           onArrive();
         };
-        if (!player.path.length && player.x === target.x && player.y === target.y) {
-          state = "choose";
-          player.arrive();
-          return;
+        var here = nearestSidewalk(player.x, player.y);
+        var there = nearestSidewalk(meet.x, meet.y);
+        if (!player.path.length) {
+          if (opts.cartelFollow) {
+            waitOnCartel(meet);
+            return;
+          }
+          if (here && there && here.k === there.k && dist(viewPos(player), meet) <= 0.08) {
+            state = "choose";
+            player.arrive();
+            return;
+          }
         }
         state = "moving";
         promptEl.innerHTML = "";
-        log(missed ? "Movement is sporadic." : "Taking the most efficient route.");
+        log(missed ? "Movement is sporadic." : "Taking the sidewalks.");
         paintHud();
       }
       function give(id, n, bag) {
@@ -506,33 +1120,203 @@
         }
         give(id, 1, inventory);
       }
+      function maxBuyCount(id) {
+        var price = CATALOG[id].buy;
+        if (!price) return 0;
+        if (id === "pistol" || id === "ak" || id === "vest") {
+          if (ownedGear(id)) return 0;
+          return money >= price ? 1 : 0;
+        }
+        return Math.floor(money / price);
+      }
+      function buyCount(id, count) {
+        var item = CATALOG[id];
+        var n = Math.max(1, Math.floor(count));
+        if (id === "pistol" || id === "ak" || id === "vest") n = 1;
+        if (ownedGear(id)) { log("You already have a " + item.name + "."); return false; }
+        var cost = item.buy * n;
+        if (money < cost) { log("Not enough money."); return false; }
+        money -= cost;
+        if (id === "pistol" || id === "ak" || id === "vest") grantGear(id);
+        else give(id, n, inventory);
+        log(n === 1 ? "Bought " + item.name + "." : "Bought " + n + " " + item.name + ".");
+        paintHud();
+        return true;
+      }
+      function showQtyPicker(opts) {
+        var min = Math.max(1, opts.min || 1);
+        var max = Math.max(min, opts.max);
+        var qty = Math.min(Math.max(min, opts.start || min), max);
+        var unit = opts.unitPrice;
+        var verb = opts.mode === "buy" ? "Buy" : "Sell";
+        var name = CATALOG[opts.id].name;
+
+        function clampQty(n) {
+          n = Math.floor(Number(n));
+          if (!isFinite(n)) n = min;
+          return Math.min(max, Math.max(min, n));
+        }
+
+        function syncUi(panel) {
+          var num = panel.querySelector(".qty-num");
+          var slider = panel.querySelector(".qty-slider");
+          var total = panel.querySelector(".qty-total");
+          var confirm = panel.querySelector(".qty-confirm");
+          if (document.activeElement !== num) num.value = String(qty);
+          slider.value = String(qty);
+          total.textContent = "$" + unit + " each · $" + (unit * qty) + " total";
+          confirm.querySelector("b").textContent = verb + " " + qty + " " + name;
+        }
+
+        function applyQty(n, panel) {
+          qty = clampQty(n);
+          syncUi(panel);
+        }
+
+        promptEl.innerHTML = "";
+        var panel = document.createElement("div");
+        panel.className = "qty-picker";
+        panel.innerHTML =
+          "<div class=\"qty-head\">" +
+            "<span>" + (opts.mode === "buy" ? "Buying" : "Selling") + " " + name + "</span>" +
+            "<input class=\"qty-num\" type=\"number\" inputmode=\"numeric\" min=\"" + min + "\" max=\"" + max + "\" step=\"1\" value=\"" + qty + "\" aria-label=\"Quantity\">" +
+          "</div>" +
+          "<input class=\"qty-slider\" type=\"range\" min=\"" + min + "\" max=\"" + max + "\" step=\"1\" value=\"" + qty + "\" aria-label=\"Quantity slider\">" +
+          "<div class=\"qty-range\"><span>" + min + "</span><span>" + max + "</span></div>" +
+          "<div class=\"qty-total\"></div>";
+        promptEl.appendChild(panel);
+
+        var confirmBtn = document.createElement("button");
+        confirmBtn.className = "prompt qty-confirm";
+        confirmBtn.innerHTML = "<b></b><small>Tap the number to type an amount.</small>";
+        confirmBtn.addEventListener("click", function () {
+          qty = clampQty(panel.querySelector(".qty-num").value);
+          opts.onConfirm(qty);
+        });
+        promptEl.appendChild(confirmBtn);
+
+        var backBtn = document.createElement("button");
+        backBtn.className = "choice";
+        backBtn.innerHTML = "<b>Back</b>";
+        backBtn.addEventListener("click", opts.onBack);
+        promptEl.appendChild(backBtn);
+
+        var num = panel.querySelector(".qty-num");
+        var slider = panel.querySelector(".qty-slider");
+
+        slider.addEventListener("input", function () {
+          applyQty(slider.value, panel);
+        });
+
+        num.addEventListener("focus", function () {
+          num.select();
+        });
+        num.addEventListener("click", function () {
+          num.select();
+        });
+        num.addEventListener("input", function () {
+          var raw = num.value;
+          if (raw === "" || raw === "-") return;
+          var n = Math.floor(Number(raw));
+          if (!isFinite(n)) return;
+          qty = clampQty(n);
+          slider.value = String(qty);
+          panel.querySelector(".qty-total").textContent = "$" + unit + " each · $" + (unit * qty) + " total";
+          confirmBtn.querySelector("b").textContent = verb + " " + qty + " " + name;
+        });
+        num.addEventListener("change", function () {
+          applyQty(num.value === "" ? min : num.value, panel);
+        });
+        num.addEventListener("blur", function () {
+          applyQty(num.value === "" ? min : num.value, panel);
+        });
+        num.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            applyQty(num.value === "" ? min : num.value, panel);
+            opts.onConfirm(qty);
+          }
+        });
+
+        syncUi(panel);
+        log((opts.mode === "buy" ? "Buying" : "Selling") + " " + name + ". Slide or tap the number (1–" + max + ").");
+        paintHud();
+      }
       function showShop(which) {
         state = "shop";
+        var dealer = dealers[which];
+        // Foot shops: stand in front of the NPC and face each other (not inside their mesh).
+        if (dealer && dealer.meet && which !== "west") {
+          player.x = dealer.meet.x;
+          player.y = dealer.meet.y;
+          player.vx = dealer.meet.x;
+          player.vy = dealer.meet.y;
+          faceEachOther(player, dealer);
+        } else if (dealer && dealer.meet) {
+          player.facing = Math.atan2(dealer.y - player.y, dealer.x - player.x);
+        }
         var stock = which === "east" ? ["weed", "heroin", "meth"] : which === "west" ? ["premium", "coke", "pills", "weedplant"] : ["pistol", "ak", "vest", "bandage"];
         var buttons = stock.map(function (id) {
           var item = CATALOG[id];
-          var detail = "Round money $" + money;
-          if (id === "bandage") detail = "Use it to heal 25. Round money $" + money;
-          if (id === "vest") detail = "Adds 25 health. Round money $" + money;
-          if (id === "weedplant") detail = "Takes one of 6 apartment slots. Each plant grows 5 baggies every 30 seconds. Round money $" + money;
+          var canBuy = maxBuyCount(id);
+          var detail = "Round money $" + money + ".";
+          if (id === "bandage") detail = "Use to heal 25. " + detail;
+          if (id === "vest") detail = "Adds 25 health. " + detail;
+          if (id === "weedplant") detail = "Apartment plant slot. " + detail;
+          if (canBuy <= 0) detail = ownedGear(id) ? "You already own this." : "Need $" + item.buy + ". " + detail;
+          else detail = "Up to " + canBuy + " · $" + item.buy + " each. " + detail;
           return {
             title: "Buy " + item.name + " ($" + item.buy + ")",
             detail: detail,
             small: true,
             run: function () {
-              if (ownedGear(id)) { log("You already have a " + item.name + "."); return; }
-              if (money < item.buy) { log("Not enough money."); return; }
-              money -= item.buy;
-              grantGear(id);
-              log("Bought " + item.name + ".");
-              paintHud();
-              showShop(which);
+              var max = maxBuyCount(id);
+              if (max <= 0) {
+                if (ownedGear(id)) log("You already have a " + item.name + ".");
+                else log("Not enough money.");
+                showShop(which);
+                return;
+              }
+              if (max === 1) {
+                buyCount(id, 1);
+                showShop(which);
+                return;
+              }
+              showQtyPicker({
+                id: id,
+                mode: "buy",
+                min: 1,
+                max: max,
+                unitPrice: item.buy,
+                onConfirm: function (n) {
+                  buyCount(id, n);
+                  showShop(which);
+                },
+                onBack: function () { showShop(which); }
+              });
             }
           };
         });
-        buttons.push({ title: "Leave", small: true, run: showActions });
+        buttons.push({
+          title: "Leave",
+          small: true,
+          run: which === "arms" ? showActions : showDealerMenu
+        });
         setButtons(buttons);
         log(dealers[which].name + " is ready.");
+        paintHud();
+      }
+      function showDealerMenu() {
+        if (state === "end") return;
+        state = "choose";
+        setButtons([
+          { title: "East Dealer", detail: "Purple circle. Weed, heroin, and meth.", run: function () { go(dealers.east, function () { showShop("east"); }); } },
+          { title: "West Dealer", detail: "Purple square. Premium weed, cocaine, designer pills, and weed plants.", run: function () { go(dealers.west, function () { showShop("west"); }); } },
+          { title: "Sell to citizen", detail: "Walk to the closest green circle. They buy up to 10 items total. The pistol can be sold. Keys cannot.", run: sellToCitizen },
+          { title: "Sell to cartel", detail: "Drive up beside the van, or run to the sidewalk next to it. If it is driving, you follow until it parks. No quantity limit. 10% chance they jump you.", run: sellToCartel },
+          { title: "Nevermind", small: true, run: resumeAfterPanel }
+        ]);
+        log("Buy or sell.");
         paintHud();
       }
       function plantedCount() {
@@ -687,18 +1471,19 @@
         return rows;
       }
       function showQuantity(id, maxCount, buyer, civ) {
-        var amounts = [];
-        [1, 5, 10, maxCount].forEach(function (n) {
-          if (n > 0 && n <= maxCount && amounts.indexOf(n) === -1) amounts.push(n);
+        if (maxCount <= 1) {
+          resolveSale(id, 1, buyer, civ);
+          return;
+        }
+        showQtyPicker({
+          id: id,
+          mode: "sell",
+          min: 1,
+          max: maxCount,
+          unitPrice: sellPrice(id),
+          onConfirm: function (n) { resolveSale(id, n, buyer, civ); },
+          onBack: function () { showItemChoice(buyer, civ); }
         });
-        setButtons(amounts.map(function (n) {
-          return {
-            title: "Sell " + n + " (" + CATALOG[id].name + ")",
-            detail: "$" + sellPrice(id) + " each.",
-            small: true,
-            run: function () { resolveSale(id, n, buyer, civ); }
-          };
-        }).concat([{ title: "Back", small: true, run: function () { showItemChoice(buyer, civ); } }]));
       }
       function showItemChoice(buyer, civ) {
         state = "sell";
@@ -721,22 +1506,184 @@
           showActions();
           return;
         }
-        rows.push({ title: "Nevermind", small: true, run: showActions });
+        rows.push({
+          title: buyer === "cartel" ? "Done selling" : "Nevermind",
+          small: true,
+          run: showDealerMenu
+        });
         setButtons(rows);
-        log(buyer === "cartel" ? "The cartel will buy any amount." : "This citizen can buy " + cap + " more items. Keys are not for sale.");
+        log(buyer === "cartel"
+          ? "The cartel will buy any amount. Sell as many types as you want, then Done selling."
+          : "This citizen can buy " + cap + " more items. Keys are not for sale.");
       }
       function sellToCitizen() {
         var civ = nearestPerson("civ");
         if (!civ) { log("No citizen is on the map."); return; }
         go(civ, function () { showItemChoice("citizens", civ); });
       }
+      // Foot: sidewalk curb next to the van. Car: parked on the same curb, nose-to-tail beside it.
+      var CARTEL_FOOT_RANGE = 0.12;
+      var CARTEL_CAR_RANGE = 0.48;
+      var CARTEL_ARRIVE_SLACK = 0.1;
+      var cartelFollowRetargetAt = 0;
+      function cartelIsDriving() {
+        return sliding(cartel) || !!(cartel.path && cartel.path.length);
+      }
+      function cartelFootMeet() {
+        var spot = viewPos(cartel);
+        return sidewalkBeside({ x: spot.x, y: spot.y, facing: cartel.facing });
+      }
+      function cartelCarMeet() {
+        var van = viewPos(cartel);
+        var face = cardinalFacing(cartel.facing || 0);
+        var fx = Math.cos(face);
+        var fy = Math.sin(face);
+        // Same curb line as the van, pulled back so you sit side-by-side instead of stacked.
+        return {
+          x: van.x - fx * 0.4,
+          y: van.y - fy * 0.4,
+          facing: face,
+          curb: true
+        };
+      }
+      function cartelMeetSpot() {
+        var spot = viewPos(cartel);
+        if (player.shape === "square") {
+          if (cartelIsDriving()) {
+            // Chase the van's current road cell — exact curb offset while rolling caused empty trips.
+            var cell = roadCell(spot.x, spot.y);
+            return { x: cell.x, y: cell.y, facing: cardinalFacing(cartel.facing || 0) };
+          }
+          return cartelCarMeet();
+        }
+        if (cartelIsDriving()) return nearestSidewalk(spot.x, spot.y) || spot;
+        return cartelFootMeet();
+      }
+      function clearCartelFollow() {
+        player.followCartel = false;
+        player.followCartelMeet = null;
+      }
+      function besideCartel() {
+        var you = viewPos(player);
+        var van = viewPos(cartel);
+        if (player.shape === "square") {
+          // Drive up beside the van on the curb — not a block away on the same street.
+          return dist(you, van) <= CARTEL_CAR_RANGE;
+        }
+        // On foot you must be on the sidewalk strip next to the van.
+        return dist(you, cartelFootMeet()) <= CARTEL_FOOT_RANGE;
+      }
+      function plantAtCartelForSale() {
+        clearCartelFollow();
+        settleEntity(player);
+        var meet = player.shape === "square" ? cartelCarMeet() : cartelFootMeet();
+        player.x = meet.x;
+        player.y = meet.y;
+        player.vx = meet.x;
+        player.vy = meet.y;
+        if (meet.facing !== undefined) player.facing = meet.facing;
+        else if (player.shape !== "square") {
+          var van = viewPos(cartel);
+          player.facing = Math.atan2(van.y - player.y, van.x - player.x);
+        }
+        // Hold the van here for the whole deal so it does not drive off mid-sale.
+        cartel.path = [];
+        settleEntity(cartel);
+        ensureParked(cartel);
+        cartel.nextMove = performance.now() + 180000;
+      }
+      function tryOpenCartelSale() {
+        if (state === "end" || state === "cartel" || state === "cop" || state === "sell") return false;
+        if (cartelIsDriving()) return false;
+        if (!besideCartel()) return false;
+        plantAtCartelForSale();
+        showItemChoice("cartel", null);
+        return true;
+      }
+      function waitOnCartel(meet) {
+        // Caught up while the van is still rolling — idle without an empty-path freeze.
+        state = "moving";
+        player.path = [];
+        player.arrive = null;
+        player.slideT = 1;
+        player.followCartelMeet = meet ? { x: meet.x, y: meet.y } : player.followCartelMeet;
+        promptEl.innerHTML = "";
+        log(cartelIsDriving() ? "Keeping pace with the van." : "Waiting on the cartel.");
+        paintHud();
+      }
+      function cartelFollowTrip(meet) {
+        if (player.shape === "square") {
+          return carTrip(player.x, player.y, meet.x, meet.y, {
+            facing: player.facing,
+            park: !cartelIsDriving()
+          });
+        }
+        return simplifySidewalkPath(appendFootMeet(bfsWalk(player.x, player.y, meet.x, meet.y), player.x, player.y, meet));
+      }
+      function startCartelFollowMove() {
+        if (!player.followCartel || state === "end") return;
+        if (tryOpenCartelSale()) return;
+        var meet = cartelMeetSpot();
+        var here = viewPos(player);
+        var van = viewPos(cartel);
+        player.followCartelMeet = { x: meet.x, y: meet.y };
+        var trip = cartelFollowTrip(meet);
+        var catchRadius = player.shape === "square" ? 0.95 : 0.45;
+        // Empty trip / already on the van = wait + retarget. Never go()→arrive→go() recurse.
+        if (!trip.length || dist(here, meet) <= CARTEL_ARRIVE_SLACK || (cartelIsDriving() && dist(here, van) <= catchRadius)) {
+          waitOnCartel(meet);
+          return;
+        }
+        go(meet, function () {
+          if (!player.followCartel || state === "end") return;
+          if (tryOpenCartelSale()) return;
+          waitOnCartel(cartelMeetSpot());
+        }, { cartelFollow: true, park: !cartelIsDriving() });
+      }
       function sellToCartel() {
-        var goal = sliding(cartel) ? { x: cartel.toX, y: cartel.toY } : cartel;
-        go(goal, function () {
-          var there = sliding(cartel) ? { x: cartel.toX, y: cartel.toY } : cartel;
-          if (player.x !== there.x || player.y !== there.y) { sellToCartel(); return; }
-          showItemChoice("cartel", null);
-        });
+        if (cartel.hp <= 0 && !cartel.chase) {
+          log("The cartel van is out of action right now.");
+          showActions();
+          return;
+        }
+        if (tryOpenCartelSale()) return;
+        player.followCartel = true;
+        cartelFollowRetargetAt = 0;
+        log(cartelIsDriving()
+          ? "The van is moving. Following it until it parks."
+          : player.shape === "square"
+            ? "Driving up beside the cartel van."
+            : "Running up beside the cartel van.");
+        startCartelFollowMove();
+      }
+      function retargetCartelFollow() {
+        if (!player.followCartel || state !== "moving") return;
+        if (tryOpenCartelSale()) return;
+        var now = performance.now();
+        if (now < cartelFollowRetargetAt) return;
+        cartelFollowRetargetAt = now + 650;
+        var meet = cartelMeetSpot();
+        var last = player.followCartelMeet;
+        var here = viewPos(player);
+        var van = viewPos(cartel);
+        player.followCartelMeet = { x: meet.x, y: meet.y };
+        var catchRadius = player.shape === "square" ? 0.95 : 0.45;
+        // Already pacing the van — keep waiting; don't rebuild an empty path.
+        if (!sliding(player) && !player.path.length) {
+          if (dist(here, meet) <= CARTEL_ARRIVE_SLACK || (cartelIsDriving() && dist(here, van) <= catchRadius)) return;
+        }
+        if (last && dist(last, meet) < 0.55 && (player.path.length || sliding(player))) return;
+        var trip = cartelFollowTrip(meet);
+        player.path = trip;
+        player.arrive = function () {
+          if (!player.followCartel || state === "end") return;
+          if (tryOpenCartelSale()) return;
+          waitOnCartel(cartelMeetSpot());
+        };
+        if (!player.path.length && !sliding(player)) {
+          player.arrive = null;
+          waitOnCartel(meet);
+        }
       }
       function resolveSale(id, count, buyer, civ) {
         var seen = anyCopSeesPlayer();
@@ -771,7 +1718,30 @@
         money += sold * sellPrice(id);
         log("Sold " + sold + " " + CATALOG[id].name + " for $" + (sold * sellPrice(id)) + ".");
         if (seen) triggerWanted(player.x, player.y, false);
-        if (state !== "end" && state !== "cop") showActions();
+        if (state === "end" || state === "cop" || state === "cartel") {
+          paintHud();
+          return;
+        }
+        // Stay in the deal to sell other item types without walking up again.
+        if (buyer === "cartel" || buyer === "citizens") {
+          var stillHave = sellableStacks();
+          if (buyer === "citizens") {
+            var leftCap = Math.max(0, 10 - (civ.bought || 0));
+            if (leftCap > 0 && stillHave.length) {
+              showItemChoice(buyer, civ);
+              paintHud();
+              return;
+            }
+          } else if (stillHave.length) {
+            showItemChoice(buyer, civ);
+            paintHud();
+            return;
+          }
+          showDealerMenu();
+          paintHud();
+          return;
+        }
+        showActions();
         paintHud();
       }
       function showExtract() {
@@ -871,13 +1841,16 @@
         if (result === "work" && choice === "run") {
           copCooldown = 2.5;
           log("You get away.");
-          go(randomStreet(), function () { if (state !== "end") showActions(); });
+          go(randomSidewalk(), function () { if (state !== "end") showActions(); });
           return;
         }
         if (result === "work" && choice === "hide") {
-          copCooldown = 2.5;
-          log("You drop out of sight.");
-          if (state !== "end") showActions();
+          copCooldown = player.inStore || atHome ? 6 : 2.5;
+          log(player.inStore || atHome ? "You stay out of sight inside." : "You drop out of sight.");
+          if (state !== "end") {
+            if (player.inStore && player.store === carDealership) showDealershipShop();
+            else showActions();
+          }
           return;
         }
         log("Nothing comes of it.");
@@ -952,7 +1925,7 @@
         }
         if (result === "work" && choice === "run") {
           log(cartel.chase ? "You get away, but their circle is still following." : "You get away from the cartel.");
-          go(randomStreet(), function () { if (state !== "end") showActions(); });
+          go(randomSidewalk(), function () { if (state !== "end") showActions(); });
           return;
         }
         if (result === "work" && choice === "hide") {
@@ -1043,22 +2016,152 @@
       function dollars(min, max) {
         return min + Math.floor(Math.random() * (max - min + 1));
       }
-      function afterCrime(happened) {
+      function afterCrime(happened, delayMs) {
         opening = false;
-        if (happened && state !== "end") triggerWanted(player.x, player.y, true);
+        if (happened && state !== "end") triggerWanted(player.x, player.y, true, delayMs);
         if (state !== "end") showActions();
       }
+      var DIG_TRIES = 3;
+      var DIG_WINDOW_MS = 60000;
+      var trashDigLog = {};
+      function trashBinKey(bin) {
+        return (Math.round(bin.x * 1000) / 1000) + "," + (Math.round(bin.y * 1000) / 1000);
+      }
+      function pruneTrashDigs(key, now) {
+        var list = (trashDigLog[key] || []).filter(function (t) { return now - t < DIG_WINDOW_MS; });
+        trashDigLog[key] = list;
+        return list;
+      }
+      function trashDigsLeft(bin, now) {
+        now = now || performance.now();
+        return DIG_TRIES - pruneTrashDigs(trashBinKey(bin), now).length;
+      }
+      function trashDigCooldownLeft(bin) {
+        var now = performance.now();
+        var list = pruneTrashDigs(trashBinKey(bin), now);
+        if (list.length < DIG_TRIES) return 0;
+        var oldest = list[0];
+        for (var i = 1; i < list.length; i++) if (list[i] < oldest) oldest = list[i];
+        return Math.max(0, DIG_WINDOW_MS - (now - oldest));
+      }
+      function recordTrashDig(bin) {
+        var now = performance.now();
+        var key = trashBinKey(bin);
+        var list = pruneTrashDigs(key, now);
+        list.push(now);
+        trashDigLog[key] = list;
+      }
+      function soonestTrashCooldown() {
+        var bins = (window.CityView && CityView.getTrashBins) ? CityView.getTrashBins() : [];
+        var soonest = 0;
+        bins.forEach(function (bin) {
+          var left = trashDigCooldownLeft(bin);
+          if (left > soonest) soonest = left;
+        });
+        return soonest;
+      }
+      function nearestTrashBin() {
+        var bins = (window.CityView && CityView.getTrashBins) ? CityView.getTrashBins() : [];
+        if (!bins.length) return null;
+        var here = viewPos(player);
+        var best = null;
+        var bestD = 1e9;
+        bins.forEach(function (bin) {
+          if (trashDigsLeft(bin) <= 0) return;
+          var d = dist(here, bin);
+          if (d < bestD) { bestD = d; best = bin; }
+        });
+        return best;
+      }
+      function besideTrashBin(bin) {
+        var cell = roadCell(bin.x, bin.y);
+        var dx = cell.x - bin.x;
+        var dy = cell.y - bin.y;
+        var len = Math.hypot(dx, dy);
+        if (len < 0.03) {
+          var here = viewPos(player);
+          dx = here.x - bin.x;
+          dy = here.y - bin.y;
+          len = Math.hypot(dx, dy) || 1;
+        }
+        return {
+          x: bin.x + (dx / len) * 0.12,
+          y: bin.y + (dy / len) * 0.12
+        };
+      }
+      var DIG_DUR = 2.2;
+      function startDig(bin) {
+        player.facing = Math.atan2(bin.y - player.y, bin.x - player.x);
+        player.digTrash = true;
+        player.digT = 0;
+        player.digJob = { bin: bin };
+        state = "digging";
+        promptEl.innerHTML = "";
+        log(bin.kind === "dumpster" ? "Digging through the dumpster..." : "Digging through the trash can...");
+        paintHud();
+      }
+      function finishDig() {
+        var job = player.digJob;
+        player.digTrash = false;
+        player.digJob = null;
+        player.digT = 0;
+        if (state === "end") return;
+        opening = false;
+        if (job && job.bin) recordTrashDig(job.bin);
+        var left = job && job.bin ? trashDigsLeft(job.bin) : 0;
+        var leftNote = job && job.bin
+          ? (left > 0 ? " " + left + " dig" + (left === 1 ? "" : "s") + " left here this minute." : " This can is hot for " + Math.ceil(trashDigCooldownLeft(job.bin) / 1000) + "s.")
+          : "";
+        if (Math.random() < 0.25) {
+          money += 10;
+          log("The trash can pays $10. Digging is not a crime." + leftNote);
+        } else {
+          log("The trash can is empty. Digging is not a crime." + leftNote);
+        }
+        state = "choose";
+        paintHud();
+        showActions();
+      }
+      function tickDig(dt) {
+        if (state !== "digging" || !player.digTrash) return;
+        player.digT = (player.digT || 0) + dt;
+        if (player.digJob && player.digJob.bin) {
+          var bin = player.digJob.bin;
+          player.facing = Math.atan2(bin.y - player.y, bin.x - player.x);
+        }
+        if (player.digT >= DIG_DUR) finishDig();
+      }
       function digTrash() {
-        go(randomStreet(), function () {
-          opening = false;
-          if (Math.random() < 0.25) {
-            money += 10;
-            log("The trash can pays $10. Digging is not a crime.");
-          } else {
-            log("The trash can is empty. Digging is not a crime.");
+        if (player.shape === "square") {
+          log("Get out of the car first.");
+          return;
+        }
+        if (player.inStore) {
+          leaveStore(digTrash);
+          return;
+        }
+        var bin = nearestTrashBin();
+        if (!bin) {
+          var wait = soonestTrashCooldown();
+          if (wait > 0) {
+            log("Every nearby can is hot. Wait " + Math.ceil(wait / 1000) + "s.");
+            return;
           }
-          paintHud();
-          showActions();
+          log("No trash cans are on the map.");
+          return;
+        }
+        var meet = besideTrashBin(bin);
+        go({ x: meet.x, y: meet.y, meet: meet }, function () {
+          if (trashDigsLeft(bin) <= 0) {
+            log("That can went hot. Try another.");
+            showActions();
+            return;
+          }
+          player.x = meet.x;
+          player.y = meet.y;
+          player.vx = meet.x;
+          player.vy = meet.y;
+          startDig(bin);
         });
       }
       function robSomeone() {
@@ -1078,19 +2181,180 @@
           afterCrime(happened);
         });
       }
+      function storeRobCooldownLeft(store) {
+        var until = storeRobReadyAt[store.block] || 0;
+        return Math.max(0, until - performance.now());
+      }
+      function storeIsHot(store) {
+        return storeRobCooldownLeft(store) > 0;
+      }
+      function nearestOpenConvenienceStore() {
+        var here = viewPos(player);
+        var best = null;
+        var bestD = Infinity;
+        convenienceStores.forEach(function (store) {
+          if (storeIsHot(store)) return;
+          var d = dist(here, store);
+          if (d < bestD) { bestD = d; best = store; }
+        });
+        return best;
+      }
+      function soonestStoreCooldown() {
+        var soonest = 0;
+        convenienceStores.forEach(function (store) {
+          var left = storeRobCooldownLeft(store);
+          if (left > soonest) soonest = left;
+        });
+        return soonest;
+      }
+      function enterStoreAtDoor(store, done) {
+        player.inStore = true;
+        player.store = store;
+        player.storeView = store.cam;
+        player.x = store.door.x;
+        player.y = store.door.y;
+        player.vx = store.door.x;
+        player.vy = store.door.y;
+        player.facing = store.facing;
+        if (window.CityView && CityView.snapFollow) CityView.snapFollow();
+        state = "choose";
+        done();
+      }
+      function runIntoStore(store, done) {
+        state = "moving";
+        promptEl.innerHTML = "";
+        log(store === carDealership ? "Running into the dealership." : "Running for the front door.");
+        paintHud();
+        player.path = [];
+        player.arrive = function () { enterStoreAtDoor(store, done); };
+        hop(player, store.door.x, store.door.y, store.facing);
+      }
+      // One continuous run: street L-path → curb meet → door (no stop/spin at the curb).
+      function goToStoreDoor(store, done) {
+        if (player.inStore) {
+          leaveStore(function () { goToStoreDoor(store, done); });
+          return;
+        }
+        var meet = store.meet || { x: store.x, y: store.y };
+        var path = pathToDoorMeet(player.x, player.y, meet);
+        var last = path.length ? path[path.length - 1] : viewPos(player);
+        if (Math.hypot(last.x - store.door.x, last.y - store.door.y) > 0.04) {
+          path.push({ x: store.door.x, y: store.door.y });
+        }
+        player.path = path;
+        player.arrive = function () { enterStoreAtDoor(store, done); };
+        if (!player.path.length) {
+          enterStoreAtDoor(store, done);
+          return;
+        }
+        state = "moving";
+        promptEl.innerHTML = "";
+        log(store === carDealership ? "Running into the dealership." : "Running for the front door.");
+        paintHud();
+      }
+      function leaveStore(then) {
+        var store = player.store;
+        if (!store) {
+          player.inStore = false;
+          player.storeView = null;
+          then();
+          return;
+        }
+        // Appear at the door under the exterior cam, then step out; cam releases after.
+        var leaveFace = Math.atan2(store.y - store.door.y, store.x - store.door.x);
+        player.inStore = false;
+        player.x = store.door.x;
+        player.y = store.door.y;
+        player.vx = store.door.x;
+        player.vy = store.door.y;
+        player.facing = leaveFace;
+        state = "moving";
+        promptEl.innerHTML = "";
+        log(store === carDealership ? "Leaving the dealership." : "Leaving the store.");
+        paintHud();
+        player.path = [];
+        player.arrive = function () {
+          player.storeView = null;
+          player.store = null;
+          then();
+        };
+        hop(player, store.x, store.y, leaveFace);
+      }
+      function showDealershipShop() {
+        if (state === "end") return;
+        state = "choose";
+        opening = false;
+        var rows = [];
+        Object.keys(VEHICLE_KEYS).forEach(function (id) {
+          var offer = VEHICLE_KEYS[id];
+          if (keys[offer.key]) {
+            rows.push({
+              title: offer.title.replace("Buy ", "Own ") + " — bought",
+              detail: "You already have this key.",
+              run: function () { log("You already own that key."); showDealershipShop(); }
+            });
+            return;
+          }
+          rows.push({
+            title: offer.title + " ($" + offer.price + ")",
+            detail: offer.detail + " Round money $" + money + ".",
+            run: function () { buyDealershipVehicle(offer); }
+          });
+        });
+        rows.push({
+          title: "Leave",
+          small: true,
+          run: function () { leaveStore(function () { if (state !== "end") showActions(); }); }
+        });
+        setButtons(rows);
+        log("Car dealership on " + carDealership.block + ". Buy a key for Extract.");
+        paintHud();
+      }
+      function buyDealershipVehicle(offer) {
+        if (keys[offer.key]) { log("You already own that key."); showDealershipShop(); return; }
+        if (money < offer.price) { log("Not enough money."); showDealershipShop(); return; }
+        money -= offer.price;
+        keys[offer.key] = true;
+        if (offer.key === "car") car.taken = true;
+        log("You buy the " + offer.key + " key for $" + offer.price + ".");
+        paintHud();
+        showDealershipShop();
+      }
+      function goToCarDealership() {
+        if (player.shape === "square") {
+          log("Get out of the vehicle first.");
+          return;
+        }
+        if (player.inStore && player.store === carDealership) {
+          showDealershipShop();
+          return;
+        }
+        goToStoreDoor(carDealership, function () {
+          showDealershipShop();
+        });
+      }
+      var STORE_ROB_COOLDOWN = 30000;
+      var storeRobReadyAt = {};
       function robStore() {
-        go(randomStreet(), function () {
-          var result = roll(40, 25);
+        var store = nearestOpenConvenienceStore();
+        if (!store) {
+          var wait = soonestStoreCooldown();
+          log("Both stores are still hot. Wait " + Math.ceil(wait / 1000) + "s.");
+          return;
+        }
+        goToStoreDoor(store, function () {
+          storeRobReadyAt[store.block] = performance.now() + STORE_ROB_COOLDOWN;
+          var result = roll(80, 15);
           var happened = result !== "nothing";
           if (result === "work") {
             var take = dollars(80, 375);
             money += take;
-            log("The convenience store pays $" + take + ". Wanted hits 3 seconds after you leave.");
+            log("Inside the store on " + store.block + ". It pays $" + take + ". Wanted hits 12 seconds after you leave.");
           }
-          else if (result === "backfire") { hurt(12, "The clerk fights back."); if (state !== "end") log("The store robbery backfires. Wanted hits 3 seconds after you leave."); }
-          else log("You bail out. Nothing taken.");
+          else if (result === "backfire") { hurt(12, "The clerk fights back."); if (state !== "end") log("The store robbery backfires. Wanted hits 12 seconds after you leave."); }
+          else log("You duck inside, then bail out with nothing.");
           paintHud();
-          afterCrime(happened);
+          afterCrime(happened, 12000);
         });
       }
       function openCars() {
@@ -1098,46 +2362,134 @@
         if (!car.taken && car.tries < CAR_TRIES) spots.push(car);
         return spots;
       }
+      function besideCar(spot) {
+        var face = spot.facing !== undefined ? spot.facing : 0;
+        var side = carSide(face);
+        // Car sits at CAR_PARK; sidewalk center is SW — stand on that strip by the door.
+        var out = SW - CAR_PARK;
+        return { x: spot.x + side.x * out, y: spot.y + side.y * out };
+      }
+      function alreadyBesideCar(spot) {
+        var meet = besideCar(spot);
+        var here = viewPos(player);
+        return dist(here, meet) <= 0.14 || dist(here, spot) <= 0.28;
+      }
+      function runToBesideCar(spot, onArrive) {
+        var meet = besideCar(spot);
+        if (alreadyBesideCar(spot)) {
+          player.facing = Math.atan2(spot.y - player.y, spot.x - player.x);
+          onArrive();
+          return;
+        }
+        var path = bfsWalk(player.x, player.y, meet.x, meet.y);
+        if (!path.length || Math.hypot(path[path.length - 1].x - meet.x, path[path.length - 1].y - meet.y) > 0.04) {
+          path = path.concat([{ x: meet.x, y: meet.y }]);
+        } else {
+          path[path.length - 1] = { x: meet.x, y: meet.y };
+        }
+        // Drop no-op first hops so we don't jog away from a car we're already next to.
+        while (path.length && dist(viewPos(player), path[0]) < 0.06) path.shift();
+        player.path = path;
+        player.arrive = function () {
+          player.facing = Math.atan2(spot.y - player.y, spot.x - player.x);
+          onArrive();
+        };
+        if (!player.path.length) {
+          state = "choose";
+          player.arrive();
+          return;
+        }
+        state = "moving";
+        promptEl.innerHTML = "";
+        log("Running up beside the car.");
+        paintHud();
+      }
+      var BREAK_IN_DUR = 2.4;
+      function startBreakIn(spot) {
+        player.facing = Math.atan2(spot.y - player.y, spot.x - player.x);
+        player.breakIn = true;
+        player.breakInT = 0;
+        player.breakJob = { spot: spot };
+        player.lastCarSpot = spot;
+        state = "breaking";
+        promptEl.innerHTML = "";
+        log("Working the door handle...");
+        paintHud();
+      }
+      function finishBreakIn() {
+        var job = player.breakJob;
+        player.breakIn = false;
+        player.breakJob = null;
+        player.breakInT = 0;
+        if (!job || state === "end") return;
+        var spot = job.spot;
+        player.lastCarSpot = spot;
+        opening = false;
+        spot.tries += 1;
+        var left = CAR_TRIES - spot.tries;
+        var result = roll(50, 20);
+        if (result === "work") {
+          var found = [];
+          if (Math.random() < 0.75) {
+            var take = dollars(20, 150);
+            money += take;
+            found.push("$" + take);
+          }
+          if (Math.random() < 0.05) {
+            if (keys.pistol) found.push("a pistol, but you already carry one");
+            else { keys.pistol = true; found.push("a pistol"); }
+          }
+          log((found.length ? "The car gives up " + found.join(" and ") + "." : "The car is empty.") + (left ? " " + left + " tries left here." : " That car is finished."));
+        } else if (result === "backfire") {
+          hurt(8, "The alarm bites.");
+          if (state === "end") return;
+          log(logEl.textContent + (left ? " " + left + " tries left at this car." : " That car is finished."));
+        } else {
+          log("The door stays shut. Nothing gained or lost." + (left ? " " + left + " tries left here." : " That car is finished."));
+        }
+        if (anyCopSeesPlayer()) {
+          triggerWanted(player.x, player.y, false);
+          log(logEl.textContent + " A cop saw the break-in. You are wanted.");
+        } else {
+          log(logEl.textContent + " No cop saw it.");
+        }
+        state = "choose";
+        paintHud();
+        if (state !== "end") showActions();
+      }
+      function tickBreakIn(dt) {
+        if (state !== "breaking" || !player.breakIn) return;
+        player.breakInT = (player.breakInT || 0) + dt;
+        if (player.breakJob && player.breakJob.spot) {
+          var spot = player.breakJob.spot;
+          player.facing = Math.atan2(spot.y - player.y, spot.x - player.x);
+        }
+        if (player.breakInT >= BREAK_IN_DUR) finishBreakIn();
+      }
       function breakIntoCar() {
+        if (player.inStore) {
+          leaveStore(breakIntoCar);
+          return;
+        }
         var spots = openCars();
-        if (!spots.length) { log("Every car has already been tried 7 times."); return; }
+        if (!spots.length) { log("Every car has already been tried " + CAR_TRIES + " times."); return; }
         var bestSpot = spots[0];
         spots.forEach(function (spot) {
           if (dist(spot, player) < dist(bestSpot, player)) bestSpot = spot;
         });
-        go(bestSpot, function () {
-          opening = false;
-          bestSpot.tries += 1;
-          var left = CAR_TRIES - bestSpot.tries;
-          var result = roll(50, 20);
-          if (result === "work") {
-            var found = [];
-            if (Math.random() < 0.75) {
-              var take = dollars(20, 150);
-              money += take;
-              found.push("$" + take);
-            }
-            if (Math.random() < 0.05) {
-              if (keys.pistol) found.push("a pistol, but you already carry one");
-              else { keys.pistol = true; found.push("a pistol"); }
-            }
-            log((found.length ? "The car gives up " + found.join(" and ") + "." : "The car is empty.") + (left ? " " + left + " tries left here." : " That car is finished."));
-          }
-          else if (result === "backfire") {
-            hurt(8, "The alarm bites.");
-            if (state === "end") return;
-            log(logEl.textContent + (left ? " " + left + " tries left at this car." : " That car is finished."));
-          }
-          else log("The door stays shut. Nothing gained or lost." + (left ? " " + left + " tries left here." : " That car is finished."));
-          if (anyCopSeesPlayer()) {
-            triggerWanted(player.x, player.y, false);
-            log(logEl.textContent + " A cop saw the break-in. You are wanted.");
-          } else {
-            log(logEl.textContent + " No cop saw it.");
-          }
-          paintHud();
-          if (state !== "end") showActions();
-        });
+        // Keep working the same car if you're still next to it.
+        if (player.lastCarSpot && spots.indexOf(player.lastCarSpot) >= 0 && alreadyBesideCar(player.lastCarSpot)) {
+          bestSpot = player.lastCarSpot;
+        }
+        if (player.shape === "square") {
+          log("Get out of the car first.");
+          return;
+        }
+        if (alreadyBesideCar(bestSpot)) {
+          startBreakIn(bestSpot);
+          return;
+        }
+        runToBesideCar(bestSpot, function () { startBreakIn(bestSpot); });
       }
       function showOpening() {
         if (state === "end") return;
@@ -1145,9 +2497,9 @@
         opening = true;
         setButtons([
           { title: "Rob someone", detail: odds(45, 25) + " $1–$50 if it works. Wanted starts 3 seconds after you leave.", run: robSomeone },
-          { title: "Rob a convenience store", detail: odds(40, 25) + " $80–$375 if it works. Wanted starts 3 seconds after you leave.", run: robStore },
-          { title: "Break into a car", detail: odds(50, 20) + " If it works: 75% chance of $20–$150, 5% chance of a pistol. Each car allows 7 tries. Wanted only if a cop sees you.", run: breakIntoCar },
-          { title: "Dig in a trash can", detail: "25% chance of $10. You walk to a random spot. Not a crime.", run: digTrash }
+          { title: "Rob a convenience store", detail: odds(80, 15) + " Nearest open supermarket (C1 or D2). $80–$375 if it works. 30s cooldown per store. Wanted starts 12 seconds after you leave.", run: robStore },
+          { title: "Break into a car", detail: odds(50, 20) + " If it works: 75% chance of $20–$150, 5% chance of a pistol. Each car allows 3 tries. Wanted only if a cop sees you.", run: breakIntoCar },
+          { title: "Dig in a trash can", detail: "25% chance of $10. Nearest can/dumpster. 3 digs per can every 60s. Not a crime.", run: digTrash }
         ]);
         log("Pick a prompt. You do not steer the circle.");
         paintHud();
@@ -1160,12 +2512,30 @@
         var prompts = [
           {
             title: "Dig in a trash can",
-            detail: "25% chance of $10. A random spot each time. Not a crime.",
+            detail: (function () {
+              var open = nearestTrashBin();
+              if (!open) {
+                var wait = soonestTrashCooldown();
+                return wait > 0
+                  ? "All cans hot. Cooldown " + Math.ceil(wait / 1000) + "s."
+                  : "25% chance of $10. 3 digs per can every 60s. Not a crime.";
+              }
+              return "25% chance of $10. Nearest can has " + trashDigsLeft(open) + " digs left this minute. Not a crime.";
+            })(),
             run: digTrash
           },
           { title: "Rob someone", detail: odds(45, 25) + " $1–$50 if it works.", run: robSomeone },
-          { title: "Rob a convenience store", detail: odds(40, 25) + " $80–$375 if it works.", run: robStore },
-          { title: "Break into a car", detail: odds(50, 20) + " If it works: 75% chance of $20–$150, 5% chance of a pistol. Each car allows 7 tries. Illegal only if a cop sees you.", run: breakIntoCar }
+          {
+            title: "Rob a convenience store",
+            detail: (function () {
+              var open = nearestOpenConvenienceStore();
+              if (!open) return "Both stores hot. Cooldown " + Math.ceil(soonestStoreCooldown() / 1000) + "s.";
+              var hot = convenienceStores.some(storeIsHot);
+              return odds(80, 15) + " Goes to " + open.block + (hot ? " (other store cooling down)." : ".") + " $80–$375. 30s cooldown per store. Wanted in 12s.";
+            })(),
+            run: robStore
+          },
+          { title: "Break into a car", detail: odds(50, 20) + " If it works: 75% chance of $20–$150, 5% chance of a pistol. Each car allows 3 tries. Illegal only if a cop sees you.", run: breakIntoCar }
         ];
         var hostile = nearestPerson("hostile");
         if (hostile && hostile.hp > 0) prompts.push({
@@ -1198,28 +2568,6 @@
             log("Train ticket bought.");
             paintHud();
             showActions();
-          }
-        });
-        if (!keys.car && money >= 350) prompts.push({
-          title: "Go buy a car?",
-          detail: "You have $350. Yes walks you to a civilian.",
-          run: function () {
-            var seller = nearestPerson("civ") || randomStreet();
-            go(seller, function () {
-              setButtons([
-                { title: "Buy", detail: "Spend $350 for the car key.", run: function () {
-                  if (money < 350) { log("Not enough money."); showActions(); return; }
-                  money -= 350;
-                  keys.car = true;
-                  car.taken = true;
-                  player.shape = "square";
-                  log("You buy the car. You are in it now.");
-                  paintHud();
-                  showActions();
-                }},
-                { title: "Nevermind", run: showActions }
-              ]);
-            });
           }
         });
         if (keys.car && drugCount(inventory)) prompts.push({
@@ -1263,7 +2611,7 @@
           dumb: true,
           run: function () {
             if (buffs.weed > 0) buffs.weed -= 1;
-            go(randomStreet(), function () {
+            go(randomSidewalk(), function () {
               var result = roll(workCan, 20);
               var danger = wanted || copClose();
               if (result === "work") log("You disappear into the garbage can.");
@@ -1297,8 +2645,7 @@
           }
           return;
         }
-        var next = player.path.shift();
-        hop(player, next.x, next.y);
+        hopStep(player, player.path.shift());
       }
       function stepWorld(dt) {
         if (state === "cartel" || atHome) return;
@@ -1314,34 +2661,66 @@
           cartel.shape = "square";
           cartel.slow = true;
         }
-        tickSlide(cartel, dt);
-        if (cartel.chase && cartel.hp > 0) {
-          if (!sliding(cartel) && dist(viewPos(cartel), viewPos(player)) > 1.15) {
-            var chaseStep = bfs(cartel.x, cartel.y, player.x, player.y)[0];
-            if (chaseStep) hop(cartel, chaseStep.x, chaseStep.y);
+        // During a sale the van stays put beside you.
+        if (state === "sell") {
+          cartel.path = [];
+          settleEntity(cartel);
+          ensureParked(cartel);
+        } else {
+          tickSlide(cartel, dt);
+        }
+        if (state !== "sell" && cartel.chase && cartel.hp > 0) {
+          if (!sliding(cartel)) {
+            if (cartel.path && cartel.path.length) hopStep(cartel, cartel.path.shift());
+            else if (dist(viewPos(cartel), viewPos(player)) > 1.15) {
+              cartel.path = carTrip(cartel.x, cartel.y, player.x, player.y, { park: false, facing: cartel.facing });
+              if (cartel.path.length) hopStep(cartel, cartel.path.shift());
+            } else ensureParked(cartel);
           }
-        } else if (!sliding(cartel) && cartel.path && cartel.path.length) {
-          var cartelStep = cartel.path.shift();
-          hop(cartel, cartelStep.x, cartelStep.y);
-        } else if (!sliding(cartel) && cartel.hp > 0 && performance.now() >= cartel.nextMove) {
+        } else if (state !== "sell" && !sliding(cartel) && cartel.path && cartel.path.length) {
+          hopStep(cartel, cartel.path.shift());
+        } else if (state !== "sell" && !sliding(cartel) && cartel.hp > 0 && performance.now() >= cartel.nextMove) {
           var nextSpot = randomStreet();
-          cartel.path = bfs(cartel.x, cartel.y, nextSpot.x, nextSpot.y);
+          cartel.path = carTrip(cartel.x, cartel.y, nextSpot.x, nextSpot.y, { facing: cartel.facing });
           cartel.nextMove = performance.now() + 180000;
           log("The cartel is moving to a new spot.");
+          if (cartel.path.length) hopStep(cartel, cartel.path.shift());
+        } else if (state !== "sell" && !sliding(cartel)) {
+          ensureParked(cartel);
         }
         people.forEach(function (person) {
           if (person.hp <= 0) return;
           tickSlide(person, dt);
           if (sliding(person)) return;
+          if (person.shape === "square") {
+            if (person.path && person.path.length) {
+              hopStep(person, person.path.shift());
+              return;
+            }
+            ensureParked(person);
+            if (sliding(person)) return;
+            person.wait = (person.wait || 0) - dt;
+            if (person.wait > 0) return;
+            var carPick = randomStreet();
+            var hereCell = cellOf(person);
+            if (carPick.x === hereCell.x && carPick.y === hereCell.y) {
+              person.wait = 0.4;
+              return;
+            }
+            person.path = carTrip(person.x, person.y, carPick.x, carPick.y, { facing: person.facing });
+            person.wait = 1.6 + Math.random() * 2.8;
+            if (person.path.length) hopStep(person, person.path.shift());
+            return;
+          }
           person.wait = (person.wait || 0) - dt;
           if (person.wait > 0) return;
-          var options = neighbors(person.x, person.y);
+          var options = neighbors(Math.round(person.x), Math.round(person.y));
           if (!options.length) return;
           var pick = options[Math.floor(Math.random() * options.length)];
           person.wait = person.kind === "civ" ? 0.35 + Math.random() * 0.9 : 0.15;
           hop(person, pick.x, pick.y);
         });
-        var eyes = cops.some(function (cop) { return copSees(viewPos(cop), viewPos(player)); });
+        var eyes = anyCopSeesPlayer();
         if (wanted && state !== "end") {
           if (eyes || state === "cop") unseenFor = 0;
           else {
@@ -1354,7 +2733,8 @@
           cop.flash += dt > 0 ? 1 : 0;
           tickSlide(cop, dt);
           if (sliding(cop)) return;
-          if (wanted && dist(viewPos(cop), viewPos(player)) <= 1.15) return;
+          // Don't freeze on the doorway while the player is actually inside.
+          if (wanted && !player.inStore && !atHome && dist(viewPos(cop), viewPos(player)) <= 1.15) return;
           cop.wait = (cop.wait || 0) - dt;
           if (cop.wait > 0) return;
           var goal = null;
@@ -1369,10 +2749,10 @@
             if (pick && Math.random() < 0.45) { cop.wait = 0.7; hop(cop, pick.x, pick.y); }
           }
         });
-        if (wanted && state !== "cop" && state !== "end" && copCooldown <= 0 && copClose()) {
+        if (wanted && state !== "cop" && state !== "end" && state !== "breaking" && state !== "digging" && state !== "moving" && copCooldown <= 0 && copClose()) {
           openCopPrompt();
         }
-        if (cartel.chase && cartel.hp > 0 && state !== "cartel" && state !== "cop" && state !== "end" && dist(viewPos(cartel), viewPos(player)) <= 1.15) {
+        if (cartel.chase && cartel.hp > 0 && state !== "cartel" && state !== "cop" && state !== "end" && state !== "breaking" && state !== "digging" && state !== "moving" && dist(viewPos(cartel), viewPos(player)) <= 1.15) {
           openCartelPrompt();
         }
       }
@@ -1381,6 +2761,10 @@
         var rect = frame.getBoundingClientRect();
         canvas.width = Math.max(320, Math.floor(rect.width));
         canvas.height = Math.max(240, Math.floor(rect.height));
+        var city3d = document.getElementById("city3d");
+        city3d.width = canvas.width;
+        city3d.height = canvas.height;
+        if (window.CityView) CityView.resize(canvas.width, canvas.height);
       }
       function cellRect() {
         var margin = 16;
@@ -1390,21 +2774,79 @@
         var oy = (canvas.height - pitch * BLOCKS) / 2;
         return { pitch: pitch, ox: ox, oy: oy, road: road };
       }
-      function drawCone(cop, grid) {
-        ctx.fillStyle = "rgba(210, 210, 210, 0.28)";
-        ctx.beginPath();
-        var copView = viewPos(cop);
-        ctx.moveTo(grid.ox + copView.x * grid.pitch, grid.oy + copView.y * grid.pitch);
-        for (var i = -6; i <= 6; i++) {
-          var angle = cop.facing + i * 0.1;
-          var reach = CONE_REACH;
-          for (var d = 0.2; d <= CONE_REACH; d += 0.2) {
-            if (insideBlock(copView.x + Math.cos(angle) * d, copView.y + Math.sin(angle) * d)) { reach = d; break; }
+      function coneReachAlong(ox, oy, angle) {
+        var reach = CONE_REACH;
+        for (var d = 0.12; d <= CONE_REACH; d += 0.12) {
+          if (insideBlock(ox + Math.cos(angle) * d, oy + Math.sin(angle) * d)) {
+            reach = Math.max(0.08, d - 0.06);
+            break;
           }
-          ctx.lineTo(grid.ox + (copView.x + Math.cos(angle) * reach) * grid.pitch, grid.oy + (copView.y + Math.sin(angle) * reach) * grid.pitch);
         }
+        return reach;
+      }
+      function paintVisionCone(origin, rim, alert) {
+        if (!origin || !rim || rim.length < 2) return;
+        var maxR = 0;
+        var i;
+        for (i = 0; i < rim.length; i++) {
+          maxR = Math.max(maxR, Math.hypot(rim[i].x - origin.x, rim[i].y - origin.y));
+        }
+        if (maxR < 6) return;
+        ctx.save();
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        for (i = 0; i < rim.length; i++) ctx.lineTo(rim[i].x, rim[i].y);
         ctx.closePath();
+        var beam = ctx.createRadialGradient(origin.x, origin.y, maxR * 0.02, origin.x, origin.y, maxR);
+        if (alert) {
+          beam.addColorStop(0, "rgba(255, 110, 120, 0.5)");
+          beam.addColorStop(0.28, "rgba(255, 100, 110, 0.22)");
+          beam.addColorStop(0.62, "rgba(255, 140, 100, 0.08)");
+          beam.addColorStop(1, "rgba(255, 160, 90, 0)");
+        } else {
+          beam.addColorStop(0, "rgba(130, 210, 255, 0.48)");
+          beam.addColorStop(0.28, "rgba(90, 180, 255, 0.2)");
+          beam.addColorStop(0.62, "rgba(70, 150, 255, 0.07)");
+          beam.addColorStop(1, "rgba(60, 140, 255, 0)");
+        }
+        ctx.shadowColor = alert ? "rgba(255, 90, 110, 0.45)" : "rgba(80, 180, 255, 0.4)";
+        ctx.shadowBlur = Math.min(22, maxR * 0.18);
+        ctx.fillStyle = beam;
         ctx.fill();
+        ctx.shadowBlur = 0;
+        // Soft outer arc only — no hard slab outline.
+        ctx.beginPath();
+        ctx.moveTo(rim[0].x, rim[0].y);
+        for (i = 1; i < rim.length; i++) ctx.lineTo(rim[i].x, rim[i].y);
+        ctx.strokeStyle = alert ? "rgba(255, 210, 200, 0.35)" : "rgba(200, 235, 255, 0.32)";
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.restore();
+      }
+      function buildConeRim(copView, facing, toScreen) {
+        var rim = [];
+        var steps = 40;
+        for (var i = 0; i <= steps; i++) {
+          var t = i / steps;
+          // Soften angular edges: slightly shorter reach near the cone sides.
+          var edge = 1 - Math.pow(Math.abs(t * 2 - 1), 1.8) * 0.16;
+          var angle = facing - CONE_HALF + t * (CONE_HALF * 2);
+          var reach = coneReachAlong(copView.x, copView.y, angle) * edge;
+          var p = toScreen(copView.x + Math.cos(angle) * reach, copView.y + Math.sin(angle) * reach);
+          if (p && p.visible !== false) rim.push(p);
+        }
+        return rim;
+      }
+      function drawCone(cop, grid) {
+        var copView = viewPos(cop);
+        var origin = { x: grid.ox + copView.x * grid.pitch, y: grid.oy + copView.y * grid.pitch };
+        var rim = buildConeRim(copView, cop.facing, function (x, y) {
+          return { x: grid.ox + x * grid.pitch, y: grid.oy + y * grid.pitch };
+        });
+        var alert = wanted && copSees(copView, viewPos(player));
+        paintVisionCone(origin, rim, alert);
       }
       function drawToken(x, y, shape, color, grid) {
         var cx = grid.ox + x * grid.pitch;
@@ -1500,8 +2942,114 @@
         ctx.fillRect(cx - mask * 0.62, cy - mask * 0.12, mask * 0.38, mask * 0.2);
         ctx.fillRect(cx + mask * 0.24, cy - mask * 0.12, mask * 0.38, mask * 0.2);
       }
+      function drawPin(x, y, color, label, big) {
+        var r = big ? 9 : 6;
+        var lift = big ? 15 : 10;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y - lift, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x - (big ? 6 : 4), y - lift + 4);
+        ctx.lineTo(x, y + (big ? 5 : 2));
+        ctx.lineTo(x + (big ? 6 : 4), y - lift + 4);
+        ctx.closePath();
+        ctx.fill();
+        if (label) {
+          ctx.font = big ? "bold 14px Segoe UI, sans-serif" : "11px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(7, 1, 15, 0.85)";
+          ctx.strokeText(label, x, y - lift - r - 4);
+          ctx.fillStyle = "#f7fbff";
+          ctx.fillText(label, x, y - lift - r - 4);
+        }
+      }
+      function drawCity() {
+        CityView.show(!atHome);
+        var viewBtn = document.getElementById("view-toggle");
+        if (viewBtn) {
+          if (!atHome && CityView.ready) viewBtn.removeAttribute("hidden");
+          else viewBtn.setAttribute("hidden", "");
+        }
+        CityView.sync({
+          player: player,
+          people: people,
+          cops: cops,
+          dealers: dealers,
+          jerry: jerry,
+          cartel: cartel,
+          parked: parked,
+          car: car
+        });
+        CityView.render();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        var w = canvas.width;
+        var h = canvas.height;
+        cops.forEach(function (cop) {
+          if (cop.hp <= 0) return;
+          var seen = viewPos(cop);
+          var origin = CityView.project(seen.x, seen.y, 0.15, w, h);
+          if (origin.visible === false) return;
+          var rim = buildConeRim(seen, cop.facing, function (x, y) {
+            return CityView.project(x, y, 0.12, w, h);
+          });
+          var alert = wanted && copSees(seen, viewPos(player));
+          paintVisionCone(origin, rim, alert);
+        });
+        function pinAt(gx, gy, lift, color, label) {
+          var p = CityView.project(gx, gy, lift, w, h);
+          if (p.visible === false) return;
+          drawPin(p.x, p.y, color, label);
+        }
+        parked.forEach(function (spot) { pinAt(spot.x, spot.y, 2.2, "#d7d7e6", "Car"); });
+        if (!car.taken) pinAt(car.x, car.y, 2.3, "#f4f7ff", "Car");
+        pinAt(dealers.east.x, dealers.east.y, 0.85, "#b06bff", "East Dealer");
+        pinAt(dealers.west.x, dealers.west.y, 2.8, "#b06bff", "West Dealer");
+        pinAt(dealers.arms.x, dealers.arms.y, 0.85, "#e2b657", "Arms Dealer");
+        pinAt(jerry.x, jerry.y, 0.85, "#ffe36b", "Jerry");
+        convenienceStores.forEach(function (store) { pinAt(store.x, store.y, 2.4, "#7ec8ff", store.name); });
+        pinAt(carDealership.x, carDealership.y, 2.4, "#9fd6ff", carDealership.name);
+        if (cartel.hp > 0) {
+          var cartelView = viewPos(cartel);
+          pinAt(cartelView.x, cartelView.y, 2.7, "#ff3355", "Cartel");
+          if (cartel.chase || cartel.hp < cartel.maxHp) {
+            var cp = CityView.project(cartelView.x, cartelView.y, 0.4, w, h);
+            if (cp.visible === false) return;
+            ctx.fillStyle = "#3a1020";
+            ctx.fillRect(cp.x - 14, cp.y + 8, 28, 3);
+            ctx.fillStyle = "#ff3355";
+            ctx.fillRect(cp.x - 14, cp.y + 8, 28 * Math.max(0, cartel.hp / cartel.maxHp), 3);
+          }
+        }
+        people.forEach(function (person) {
+          if (person.hp <= 0) return;
+          var spot = viewPos(person);
+          if (person.kind === "hostile") pinAt(spot.x, spot.y, 0.8, "#ff8a1e", "Hostile");
+          else pinAt(spot.x, spot.y, 0.8, "#3dff7a", "Citizen");
+        });
+        cops.forEach(function (cop) {
+          if (cop.hp <= 0) return;
+          var seen = viewPos(cop);
+          pinAt(seen.x, seen.y, 0.85, cop.flash % 2 ? "#ff2a2a" : "#2a6dff", "Police");
+          var point = CityView.project(seen.x, seen.y, 0.3, w, h);
+          if (point.visible === false) return;
+          ctx.fillStyle = "#3a1020";
+          ctx.fillRect(point.x - 14, point.y + 8, 28, 3);
+          ctx.fillStyle = "#ff4d6a";
+          ctx.fillRect(point.x - 14, point.y + 8, 28 * Math.max(0, cop.hp / cop.maxHp), 3);
+        });
+        var you = viewPos(player);
+        var youPin = CityView.project(you.x, you.y, player.shape === "square" ? 3.4 : 0.75, w, h);
+        if (youPin.visible !== false) drawPin(youPin.x, youPin.y, "#2de2e6", "Player", true);
+      }
       function draw() {
-        if (atHome) { drawApartment(); return; }
+        if (atHome) {
+          if (window.CityView) CityView.show(false);
+          drawApartment();
+          return;
+        }
+        if (window.CityView && CityView.ready) { drawCity(); return; }
         var grid = cellRect();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = "#07010f";
@@ -1567,6 +3115,9 @@
         last = now;
         tickPlants(dt);
         stepPlayer(dt);
+        retargetCartelFollow();
+        tickBreakIn(dt);
+        tickDig(dt);
         stepWorld(dt);
         draw();
         paintHud();
@@ -1603,7 +3154,7 @@
         bandage: { name: "Bandages", buff: "Heals 25.", damage: "", armor: "" },
         weedplant: { name: "Weed plant", buff: "One apartment slot. Grows 5 baggies every 30 seconds.", damage: "", armor: "" },
         ticket: { name: "Train ticket", buff: "Unlocks Take the train.", damage: "", armor: "" },
-        car: { name: "Car key", buff: "Unlocks the car, its inventory, and Drive out.", damage: "", armor: "" },
+        car: { name: "Car key", buff: "Use to drive the roads or exit on foot. Key stays with you. Also unlocks Drive out.", damage: "", armor: "" },
         suv: { name: "SUV key", buff: "Unlocks Drive out in the SUV.", damage: "", armor: "" },
         van: { name: "Utility van key", buff: "Unlocks Drive out in the utility van.", damage: "", armor: "" }
       };
@@ -1623,15 +3174,18 @@
         });
         if (includeGear) {
           ["pistol", "ak", "vest", "ticket", "car", "suv", "van"].forEach(function (id) {
-            if (keys[id]) cards.push({ id: id, count: 1, drug: false });
+            if (keys[id]) cards.push({ id: id, count: 1, drug: false, usable: id === "car" });
           });
         }
         if (!cards.length) return "<p>Empty.</p>";
         return "<div class=\"inv-grid\">" + cards.map(function (card) {
           var info = ITEM_INFO[card.id];
           var price = CATALOG[card.id] ? sellPrice(card.id) : 0;
-          var tag = card.drug ? "button" : "div";
-          var attrs = card.drug ? " type=\"button\" data-bag=\"" + bagName + "\" data-id=\"" + card.id + "\"" : "";
+          var clickable = card.drug || card.usable;
+          var tag = clickable ? "button" : "div";
+          var attrs = clickable
+            ? " type=\"button\" data-bag=\"" + bagName + "\" data-id=\"" + card.id + "\" data-kind=\"" + (card.usable ? "key" : "drug") + "\""
+            : "";
           return "<" + tag + " class=\"inv-card\"" + attrs + ">" + pixelIcon(card.id) +
             "<b>" + info.name + "</b>x" + card.count +
             (info.buff ? "<div>Buff: " + info.buff + "</div>" : "") +
@@ -1639,8 +3193,73 @@
             (info.armor ? "<div>Armor: " + info.armor + "</div>" : "") +
             (price ? "<div>Sell $" + price + "</div>" : "") +
             (card.drug ? "<div>Click to use or drop.</div>" : "") +
+            (card.usable ? "<div>Click to " + (player.shape === "square" ? "exit the car" : "drive") + ".</div>" : "") +
             "</" + tag + ">";
         }).join("") + "</div>";
+      }
+      function toggleCarKey() {
+        if (!keys.car) { log("You do not have a car key."); return; }
+        if (atHome || player.inStore) { log("You cannot use the car key here."); return; }
+        if (state === "moving" || state === "breaking" || state === "digging" || state === "end" || state === "cop" || state === "cartel") {
+          log("Wait until you are free to use the key.");
+          return;
+        }
+        player.path = [];
+        player.arrive = null;
+        player.slideT = 1;
+        player.breakIn = false;
+        player.breakJob = null;
+        player.digTrash = false;
+        player.digJob = null;
+        clearCartelFollow();
+        if (player.shape === "square") {
+          var curb = sidewalkBeside({ x: player.x, y: player.y, facing: player.facing });
+          var foot = curb || nearestSidewalk(player.x, player.y);
+          player.shape = "circle";
+          if (foot) {
+            player.x = foot.x;
+            player.y = foot.y;
+            player.vx = foot.x;
+            player.vy = foot.y;
+          }
+          log("You leave the car. The key stays with you.");
+        } else {
+          player.shape = "square";
+          var cell = roadCell(player.x, player.y);
+          var face = cardinalFacing(player.facing);
+          var park = parkSpot(cell.x, cell.y, face);
+          player.x = park.x;
+          player.y = park.y;
+          player.vx = park.x;
+          player.vy = park.y;
+          player.facing = face;
+          ensureParked(player);
+          log("You get in the car. Drive on the roads. Use the key again to get out.");
+        }
+        if (window.CityView && CityView.snapFollow) CityView.snapFollow();
+        paintHud();
+      }
+      function showKeyActions(id) {
+        state = "bag";
+        if (id !== "car" || !keys.car) {
+          showInventory();
+          return;
+        }
+        var driving = player.shape === "square";
+        setButtons([
+          {
+            title: driving ? "Exit car" : "Drive",
+            detail: driving
+              ? "Leave the car on foot. The key stays in your inventory."
+              : "Become a car and drive on the roads. The key stays in your inventory.",
+            run: function () {
+              toggleCarKey();
+              showInventory();
+            }
+          },
+          { title: "Back", small: true, run: showInventory }
+        ]);
+        log(driving ? "Exit the car or keep driving." : "Use the car key to drive.");
       }
       function showDrugActions(id, bag) {
         state = "bag";
@@ -1665,57 +3284,77 @@
         promptEl.innerHTML = "<div id=\"inventory-view\"><b>Inventory</b>" + inventoryCards(inventory, true, "pockets") +
           (player.shape === "square" ? "<b>Car</b>" + inventoryCards(vehicleInv, false, "car") : "") +
           "<button class=\"choice\" id=\"close-bag\"><b>Close</b></button></div>";
-        document.getElementById("close-bag").addEventListener("click", function () {
-          if (atHome) showApartment();
-          else if (opening) showOpening();
-          else showActions();
-        });
+        document.getElementById("close-bag").addEventListener("click", resumeAfterPanel);
         promptEl.querySelectorAll("button.inv-card").forEach(function (card) {
           card.addEventListener("click", function () {
+            var id = card.getAttribute("data-id");
+            if (card.getAttribute("data-kind") === "key") {
+              showKeyActions(id);
+              return;
+            }
             var bag = card.getAttribute("data-bag") === "car" ? vehicleInv : inventory;
-            showDrugActions(card.getAttribute("data-id"), bag);
+            showDrugActions(id, bag);
           });
         });
-        log(player.shape === "square" ? "Click a drug to use it or drop it. The car is open too." : "Click a drug to use it or drop it.");
+        log(player.shape === "square"
+          ? "Click a drug to use it or drop it. Use the car key to exit. The car stash is open too."
+          : "Click a drug to use or drop it. Use the car key to drive.");
         paintHud();
       }
+      function resumeAfterPanel() {
+        if (player.inStore && player.store === carDealership) showDealershipShop();
+        else if (atHome) showApartment();
+        else if (opening) showOpening();
+        else showActions();
+      }
       document.getElementById("bag").addEventListener("click", function () {
-        if (state === "moving" || state === "end" || state === "cop" || state === "cartel") return;
+        if (state === "moving" || state === "end" || state === "cop" || state === "cartel" || state === "breaking" || state === "digging") return;
         if (state === "bag") {
-          if (atHome) showApartment();
-          else if (opening) showOpening();
-          else showActions();
+          resumeAfterPanel();
           return;
         }
         showInventory();
       });
       document.getElementById("dealer").addEventListener("click", function () {
-        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel") return;
-        state = "choose";
-        setButtons([
-          { title: "East Dealer", detail: "Purple circle. Weed, heroin, and meth.", run: function () { go(dealers.east, function () { showShop("east"); }); } },
-          { title: "West Dealer", detail: "Purple square. Premium weed, cocaine, designer pills, and weed plants.", run: function () { go(dealers.west, function () { showShop("west"); }); } },
-          { title: "Sell to citizen", detail: "Walk to the closest green circle. They buy up to 10 items total. The pistol can be sold. Keys cannot.", run: sellToCitizen },
-          { title: "Sell to cartel", detail: "Walk to the red square. No quantity limit. 10% chance they jump you. A failed run makes their circle follow.", run: sellToCartel },
-          { title: "Nevermind", small: true, run: showActions }
-        ]);
+        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel" || state === "breaking" || state === "digging") return;
+        showDealerMenu();
       });
       document.getElementById("arms").addEventListener("click", function () {
-        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel") return;
+        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel" || state === "breaking" || state === "digging") return;
         state = "choose";
         go(dealers.arms, function () { showShop("arms"); });
       });
+      document.getElementById("cars").addEventListener("click", function () {
+        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel" || state === "breaking" || state === "digging") return;
+        state = "choose";
+        goToCarDealership();
+      });
       document.getElementById("home").addEventListener("click", function () {
-        if (state === "moving" || state === "end" || state === "cop" || state === "cartel") return;
+        if (state === "moving" || state === "end" || state === "cop" || state === "cartel" || state === "breaking" || state === "digging") return;
         if (atHome) { showApartment(); return; }
         if (!ownsHome) { askJerry(); return; }
         enterApartment();
       });
       document.getElementById("extract").addEventListener("click", function () {
-        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel") return;
+        if (atHome || state === "moving" || state === "end" || state === "cop" || state === "cartel" || state === "breaking" || state === "digging") return;
         showExtract();
       });
+      document.getElementById("game-menu").addEventListener("click", function () {
+        if (state === "end") return;
+        state = "choose";
+        setButtons([
+          { title: "Leave to menu", detail: "Return to the title screen. This round ends.", run: function () { window.location.href = "index.html"; } },
+          { title: "Stay", small: true, run: resumeAfterPanel }
+        ]);
+        log("Menu.");
+      });
       document.getElementById("again").addEventListener("click", function () { window.location.reload(); });
+      document.getElementById("view-toggle").addEventListener("click", function () {
+        if (!window.CityView || !CityView.ready) return;
+        var on = CityView.setTopDown(!CityView.topDown);
+        document.getElementById("view-toggle").className = on ? "on" : "";
+        document.getElementById("view-toggle").title = on ? "Return to follow camera" : "Toggle top-down view";
+      });
       function hoverName(px, py) {
         if (atHome) {
           var mask = Math.max(14, Math.min(canvas.width, canvas.height) * 0.72 * 0.06);
@@ -1724,9 +3363,13 @@
         }
         var grid = cellRect();
         var spots = [];
+        var cityOn = window.CityView && CityView.ready;
+        var hoverGrid = cityOn ? CityView.screenToGrid(px, py, canvas.width, canvas.height) : null;
         function add(x, y, name) {
-          spots.push({ x: grid.ox + x * grid.pitch, y: grid.oy + y * grid.pitch, name: name });
+          if (cityOn) spots.push({ x: x, y: y, name: name });
+          else spots.push({ x: grid.ox + x * grid.pitch, y: grid.oy + y * grid.pitch, name: name });
         }
+        if (cityOn && hoverGrid) { px = hoverGrid.x; py = hoverGrid.y; }
         people.forEach(function (person) {
           if (person.hp <= 0) return;
           var spot = viewPos(person);
@@ -1741,6 +3384,8 @@
         add(dealers.west.x, dealers.west.y, "West Dealer");
         add(dealers.arms.x, dealers.arms.y, "Arms Dealer");
         add(jerry.x, jerry.y, "Jerry");
+        convenienceStores.forEach(function (store) { add(store.x, store.y, store.name); });
+        add(carDealership.x, carDealership.y, carDealership.name);
         if (cartel.hp > 0) {
           var cartelView = viewPos(cartel);
           add(cartelView.x, cartelView.y, "Cartel");
@@ -1750,7 +3395,7 @@
         var you = viewPos(player);
         add(you.x, you.y, "Player");
         var best = null;
-        var bestDist = Math.max(16, grid.road * 0.95);
+        var bestDist = cityOn ? 0.55 : Math.max(16, grid.road * 0.95);
         spots.forEach(function (spot) {
           var d = Math.hypot(px - spot.x, py - spot.y);
           if (d <= bestDist) { bestDist = d; best = spot.name; }

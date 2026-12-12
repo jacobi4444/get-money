@@ -3,7 +3,7 @@ Action prompts are the choices in the [[Get Money Game Systems|play loop]]. The 
 The first prompt of a round is only these four:
 
 - **Rob someone.** If it works, the cash is a random amount from **$1** to **$50**. Illegal. **Wanted** appears 3 seconds after you leave the robbery.
-- **Rob a convenience store.** If it works, the cash is a random amount from **$80** to **$375**. Illegal. **Wanted** appears 3 seconds after you leave.
+- **Rob a convenience store.** Walks to the nearest open supermarket on the [[Get Money Map]] (**C1** or **D2**). If one store is cooling down, it runs to the other. **80%** work · **15%** backfire · **5%** nothing. If it works, the cash is a random amount from **$80** to **$375**. Each store has a **30 second** cooldown. Illegal. **Wanted** appears 3 seconds after you leave.
 - **Break into a car.** If it works, there is a **75%** chance of a random **$20** to **$150**, and a separate **5%** chance of a [[Get Money Items|pistol]]. Each car on the [[Get Money Map]] can be tried **7** times, success or not. After that, that car is finished. Illegal only if a cop sees you while you do it. If a cop sees it, you become wanted immediately.
 - **Dig in a trash can.** The ski mask walks to a random spot on the roads. There is a **25%** chance of **$10**. It is not a crime.
 
